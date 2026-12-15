@@ -1,7 +1,7 @@
 import { random, hash, gateway, verify } from "./providers.js";
 import { states, validDate, lane } from "./shipping.js";
 import { policies, extras } from "../store/catalog.js";
-import config from "../pricing.json" with { type: "json" };
+import config from "./pricing.cjs";
 export class Input extends Error {
   constructor(message, status = 400) {
     super(message);
