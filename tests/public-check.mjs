@@ -40,7 +40,7 @@ try {
         errors.push([width, path, "overflow"]);
       if (width === 390 && (path === "/" || path.includes("/preorder"))) {
         await p.screenshot({
-          path: path === "/" ? "phone.png" : "plan.png",
+          path: path === "/" ? "test-results/phone.png" : "test-results/plan.png",
           animations: "disabled",
         });
       }

@@ -33,7 +33,7 @@ try {
     ]) {
       await go(path);
       if (path === "/" && [1360, 390].includes(width))
-        await page.screenshot({ path: width + ".png", animations: "disabled" });
+        await page.screenshot({ path: "test-results/" + width + ".png", animations: "disabled" });
       if (
         await page.evaluate(
           () => document.documentElement.scrollWidth > innerWidth,

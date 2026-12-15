@@ -32,4 +32,5 @@ if (!process.argv.includes("--build-only")) {
     local.close();
   }
   run("tests/orders.mjs");
+  run("tools/measure.mjs");
 }

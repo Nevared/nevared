@@ -22,6 +22,7 @@ assert.equal(
   "main",
   "Review and merge into main first",
 );
+execFileSync(process.execPath, ["tools/audit.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["tools/verify.mjs"], { stdio: "inherit" });
 assert.equal(git("status", "--porcelain"), "");
 assert.equal(git("rev-parse", "HEAD"), sha);
