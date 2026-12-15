@@ -1,0 +1,23 @@
+{
+  "stations": [
+    { "slots": 8, "preorder": 849, "future": 999, "photo": "eight" },
+    { "slots": 4, "preorder": 699, "future": 849, "photo": "four" },
+    { "slots": 12, "preorder": 1149, "future": 1399 },
+    { "slots": 16, "preorder": 1499, "future": 1799 },
+    { "slots": 24, "preorder": 2399, "future": 2799 },
+    { "slots": 32, "preorder": 2999, "future": 3499 },
+    { "slots": 48, "preorder": 4099, "future": 4799 }
+  ],
+  "softwarePercent": 10,
+  "processingPercent": 2.9,
+  "processingCents": 30,
+  "initialBatch": {
+    "month": "2027-02",
+    "enabled": false,
+    "cutoff": "",
+    "start": "",
+    "end": "",
+    "products": { "8": null, "4": null }
+  },
+  "shipping": { "freeApproved": false, "lanes": [] }
+}

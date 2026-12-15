@@ -1,0 +1,23 @@
+{
+  "name": "nevared",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node export-public.mjs",
+    "preview": "node tools/serve.mjs",
+    "sandbox": "node server.mjs",
+    "test": "node --test test.mjs && node tools/check.mjs",
+    "verify": "node tools/verify.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.7",
+    "stripe": "^23.3.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3"
+  }
+}
