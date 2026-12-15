@@ -40,7 +40,8 @@ try {
         errors.push([width, path, "overflow"]);
       if (width === 390 && (path === "/" || path.includes("/preorder"))) {
         await p.screenshot({
-          path: path === "/" ? "test-results/phone.png" : "test-results/plan.png",
+          path:
+            path === "/" ? "test-results/phone.png" : "test-results/plan.png",
           animations: "disabled",
         });
       }
@@ -56,7 +57,9 @@ try {
   await p.fill("[name=rentals]", "200");
   assert.equal(await p.locator(".calc output").last().textContent(), "$810.00");
   await p.tap(".pitch a.btn:not(.ghost)");
-  await p.waitForFunction(() => document.querySelector("#total")?.textContent === "$849.00");
+  await p.waitForFunction(
+    () => document.querySelector("#total")?.textContent === "$849.00",
+  );
   await p.fill("#units", "2");
   assert.equal(await p.locator("#total").textContent(), "$1,698.00");
   await p.tap("#copy");
