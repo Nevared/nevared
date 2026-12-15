@@ -1,0 +1,178 @@
+import { engine, Input } from "./engine.js";
+import { hash } from "./providers.js";
+import staging from "./staging.js";
+const json = (data, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+const gate = `<!doctype html><html lang="en"><head><title>NevaRed review</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><style>body{background:#080c0b;color:white;font:16px system-ui;margin:12vh auto;width:min(88%,420px)}h1{font-size:40px;letter-spacing:-2px}p{line-height:1.6;color:#bac4bf}button,input{display:block;padding:16px;width:100%;box-sizing:border-box;margin:12px 0;border-radius:10px;border:1px solid #39443c;font:inherit}input{background:#121a16;color:white}button{background:#39f592;font-weight:bold;cursor:pointer}</style></head><body><b>NevaRed / V3</b><h1>Private review</h1><p>Enter the review key saved on the business Mac. Use fictional data only.</p><form method="post" action="/unlock"><label>Review key<input required name="key" type="password" autocomplete="current-password"></label><button>Open storefront →</button></form></body></html>`;
+const allowed = async (key, digest) =>
+  typeof key === "string" &&
+  key.length >= 32 &&
+  key.length <= 160 &&
+  (await hash(key)) === digest;
+export async function handle(
+  req,
+  env,
+  next,
+  waitUntil = () => {},
+  local = false,
+) {
+  const url = new URL(req.url),
+    path = url.pathname,
+    origin = url.origin;
+  const production =
+    env.STAGE === "production" &&
+    url.hostname === "nevared.com" &&
+    url.protocol === "https:";
+  const webhook = path === "/api/webhook",
+    cron = path === "/api/maintenance";
+  try {
+    if (!local && !production) {
+      if (env.STAGE === "production")
+        return json({ error: "Unavailable" }, 403);
+      const digest = env.REVIEW_DIGEST || staging.review;
+      if (
+        path === "/unlock" &&
+        req.method === "POST" &&
+        Number(req.headers.get("content-length") || 1000) < 512
+      ) {
+        const key = new URLSearchParams(await req.text()).get("key");
+        if (await allowed(key, digest))
+          return new Response(null, {
+            status: 303,
+            headers: {
+              Location: "/",
+              "Set-Cookie":
+                "__Host-review=" +
+                key +
+                "; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800",
+              "Cache-Control": "private, no-store",
+            },
+          });
+      }
+      const cookie = req.headers
+        .get("cookie")
+        ?.match(/(?:^|; *)__Host-review=([a-f0-9]{48})(?:;|$)/)?.[1];
+      if (!webhook && !cron && !(await allowed(cookie, digest)))
+        return new Response(gate, {
+          status: 401,
+          headers: {
+            "Content-Type": "text/html;charset=utf-8",
+            "Cache-Control": "private, no-store",
+            "Content-Security-Policy":
+              "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+            "X-Robots-Tag": "noindex",
+          },
+        });
+    }
+    if (!path.startsWith("/api/")) {
+      if (!["GET", "HEAD"].includes(req.method))
+        return json({ error: "Method not supported" }, 405);
+      const res = await next();
+      if (production) return res;
+      const h = new Headers(res.headers);
+      h.set("Cache-Control", "private, no-store");
+      h.set("X-Robots-Tag", "noindex,nofollow");
+      return new Response(res.body, { status: res.status, headers: h });
+    }
+    if (req.method !== "POST") return json({ error: "POST required." }, 405);
+    if (
+      !webhook &&
+      !cron &&
+      (req.headers.get("origin") !== origin ||
+        req.headers.get("content-type")?.split(";")[0] !== "application/json")
+    )
+      return json({ error: "Invalid request origin." }, 403);
+    const cap = webhook ? 256000 : 18000;
+    if (+req.headers.get("content-length") > cap)
+      return json({ error: "Request too large." }, 413);
+    const reader = req.body?.getReader();
+    let size = 0,
+      raw = "",
+      decode = new TextDecoder();
+    while (reader) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > cap) return json({ error: "Request too large." }, 413);
+      raw += decode.decode(value, { stream: true });
+    }
+    raw += decode.decode();
+    const token = (req.headers.get("authorization") || "").replace(
+      /^Bearer /,
+      "",
+    );
+    if (cron && !(await allowed(token, env.JOB_DIGEST)))
+      return json({ error: "Unauthorized." }, 401);
+    if (
+      path === "/api/manage" &&
+      !(await allowed(
+        token,
+        production
+          ? env.ADMIN_DIGEST
+          : env.PREVIEW_ADMIN_DIGEST || staging.manager,
+      ))
+    )
+      return json({ error: "Unauthorized." }, 401);
+    const api = await engine(env, origin);
+    if (webhook) {
+      await api.webhook(raw, req.headers.get("stripe-signature") || "");
+      return json({ received: true });
+    }
+    if (cron) return json(await api.sweep());
+    const route = path.slice(5);
+    if (
+      !["catalog", "request", "manage", "checkout", "customer"].includes(route)
+    )
+      return json({ error: "Unknown action." }, 404);
+    await api.limit(req.headers.get("cf-connecting-ip") || "local", route);
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      throw new Input("Invalid body.");
+    let result = {};
+    if (route === "catalog") {
+      const c = await api.settings();
+      result = {
+        mode: c.mode,
+        staging: !production,
+        batches: Object.entries(c.batches)
+          .filter(([id, b]) => b.enabled || id === "2027-02")
+          .map(([month, b]) => ({
+            month,
+            start: b.enabled ? b.start : "",
+            end: b.enabled ? b.end : "",
+          })),
+      };
+    } else if (route === "request") result = await api.request(data);
+    else if (route === "customer") result = await api.customer(data);
+    else if (route === "checkout")
+      result = await api.checkout(data.key, data.version, data.agree);
+    else if (route === "manage") {
+      let outcome;
+      if (data.action !== "list") outcome = await api.admin(data);
+      result = await api.list(data.cursor);
+      if (outcome?.errors) result.errors = outcome.errors;
+    }
+    if (env.MAIL_KEY && ["request", "customer", "manage"].includes(route))
+      waitUntil(api.flush());
+    return json(result);
+  } catch (e) {
+    if (e instanceof SyntaxError)
+      return json({ error: "Invalid format." }, 400);
+    if (e instanceof Input) return json({ error: e.message }, e.status);
+    if (local) console.error(e);
+    return json(
+      {
+        error:
+          "Service unavailable. Check the status of any existing request before retrying.",
+      },
+      503,
+    );
+  }
+}

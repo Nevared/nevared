@@ -1,0 +1,224 @@
+export function start({ $, all, escape: esc, api, names, notice, dollars }) {
+  const form = $("#login"),
+    dash = $("#dashboard");
+  let token = "",
+    view = "Requests",
+    data,
+    orders = [];
+  const input = (key, label, value = "", type = "text") =>
+    `<label>${label}<input type="${type}" name="${key}" value="${esc(value)}" ${type === "number" ? 'min="0" step="1"' : ""} required></label>`;
+  const action = (name, label) =>
+    `<button class="btn ghost" data-action="${name}">${label}</button>`;
+  const submit = (name, label, fields) =>
+    `<form class="adminRow" data-submit="${name}">${fields}<button class="btn">${label}</button></form>`;
+  const cents = (k, l, v) => input(k, l, v, "number");
+  async function send(body = { action: "list" }) {
+    dash.inert = true;
+    try {
+      const response = await api("manage", body, token);
+      data = response;
+      orders = body.cursor ? [...orders, ...data.orders] : data.orders;
+      form.hidden = true;
+      draw();
+      if (data.errors?.length)
+        notice("Reconcile manually · " + data.errors.join(", "));
+      else if (body.action !== "list")
+        notice("Saved. Check the updated status.");
+    } catch (e) {
+      if (form.hidden) notice(e.message);
+      else form.querySelector("[role=status]").textContent = e.message;
+    } finally {
+      dash.inert = false;
+    }
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    token = form.elements.secret.value;
+    form.reset();
+    send();
+  };
+  const skus = Object.keys(names).filter((x) => !Number(x) && x !== "custom");
+  function batches(c) {
+    const id = $("#month")?.value || Object.keys(c.batches)[0],
+      b = c.batches[id] || { capacity: {}, used: {} };
+    return `<div class="split"><div><h2>Batches</h2><label>Choose month or add another<input type="month" id="month" value="${esc(id)}"></label>
+ ${submit(
+   "batch",
+   "Save batch",
+   input("cutoff", "Cutoff · 00:00 UTC", b.cutoff, "date") +
+     input("start", "Dispatch start", b.start, "date") +
+     input("end", "Dispatch end", b.end, "date") +
+     ["8", "4", ...skus]
+       .map((k) =>
+         cents(
+           "qty-" + k,
+           names[k] + " capacity · " + (b.used[k] || 0) + " allocated",
+           b.capacity[k] || 0,
+         ),
+       )
+       .join("") +
+     '<label class="consent"><input name="enabled" type="checkbox" ' +
+     (b.enabled ? "checked" : "") +
+     ">Enable batch for quotes</label>",
+ )}</div>
+ <div><h2>Accessories</h2><p>Use zero to disable. Approve compatibility and freight individually.</p>${skus.map((k) => submit("accessory", "Save price", `<input type="hidden" name="sku" value="${k}">` + cents("cents", names[k] + " · unit cents", c.accessories[k] || 0))).join("")}</div></div>`;
+  }
+  function record(o) {
+    const order = o.kind === "order";
+    return `<article class="panel record" data-id="${o.id}"><small>${o.id} · ${esc(o.kind)} · ${esc(o.status)} · ${new Date(o.created).toLocaleString()}</small><h2>${esc(o.name)}</h2><p>${esc(o.email)}<br>${esc([o.street, o.city, o.state, o.zip, o.country].filter(Boolean).join(", "))}</p>
+ <p>${esc(o.message)}</p>${order ? `<b>${o.batch} · ${o.lines.map((l) => l.qty + " × " + esc(l.name)).join(", ")}</b>` : ""}
+ ${o.total != null ? `<p>${dollars(o.total / 100)} total · Dispatch ${o.start} to ${o.end}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
+ ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
+ ${
+   order && ["received", "quoted"].includes(o.status)
+     ? `<details><summary>Approve shipping and quote</summary>${submit(
+         "quote",
+         "Approve quote",
+         cents(
+           "shipping",
+           "Reviewed shipping in cents",
+           o.shipping ?? o.suggested,
+         ) +
+           cents("tax", "Verified tax in cents", o.tax) +
+           o.lines
+             .filter((l) => !Number(l.sku) && !data.settings.accessories[l.sku])
+             .map((l) =>
+               cents(
+                 "custom-" + l.sku,
+                 esc(l.name) + " unit cents for this quote",
+                 l.price,
+               ),
+             )
+             .join("") +
+           input(
+             "reply",
+             "Confirmed kit, coverage and delivery terms",
+             o.reply,
+           ) +
+           '<label class="consent"><input type="checkbox" name="reviewed" required>Kit, compatibility, rate, tax, dispatch and destination verified</label>',
+       )}</details>`
+     : ""
+ }
+ <details><summary>Customer update</summary>${submit("reply", "Post reply", input("reply", "Message"))}</details>
+ ${o.status === "paid" ? `<details><summary>Dispatch or delay</summary>${submit("ship", "Mark shipped", input("tracking", "Carrier and tracking number"))}${submit("delay", "Request consent", input("respondBy", "Respond before (UTC)", "", "date") + input("proposed", "New dispatch deadline", "", "date"))}</details>` : ""}
+ <details><summary>Order history</summary>${o.history.map(([t, h]) => `<p>${new Date(t).toLocaleString()} · ${esc(h)}</p>`).join("")}</details>
+ <div class="actions">${["paid", "delay", "pending", "received", "quoted"].includes(o.status) ? action("cancel", ["paid", "delay"].includes(o.status) ? "Cancel and refund" : "Cancel request") : ""}${["pending", "refunding", "creating"].includes(o.status) ? action("sync", "Reconcile") : ""}</div></article>`;
+  }
+  function draw() {
+    const c = data.settings;
+    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p><div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
+    const body = $("#adminBody");
+    if (view === "Batches") body.innerHTML = batches(c);
+    else if (view === "Customers") {
+      const group = Object.groupBy(orders, (o) => o.email);
+      body.innerHTML = Object.entries(group)
+        .map(
+          ([mail, rows]) =>
+            `<div class="row">${esc(mail)} · ${esc(rows[0].name)} · ${rows.length} requests</div>`,
+        )
+        .join("");
+    } else {
+      body.innerHTML =
+        '<label>Filter by name, status, type or order<input id="search" type="search"></label><div id="results"></div>';
+      const filter = () =>
+        ($("#results").innerHTML =
+          orders
+            .filter((o) =>
+              [o.name, o.email, o.kind, o.status, o.id]
+                .join(" ")
+                .toLowerCase()
+                .includes($("#search").value.toLowerCase()),
+            )
+            .map(record)
+            .join("") || "<p>No matching requests.</p>");
+      $("#search").oninput = filter;
+      filter();
+    }
+    if (data.cursor && view !== "Batches")
+      body.insertAdjacentHTML(
+        "beforeend",
+        action("more", "Load older records"),
+      );
+    $("#out").onclick = () => location.reload();
+    $("#export").onclick = () => {
+      const keys = [
+        "id",
+        "created",
+        "kind",
+        "status",
+        "batch",
+        "shipping",
+        "tax",
+        "total",
+        "intent",
+        "refund",
+      ];
+      const lines = [
+        keys.join(","),
+        ...orders.map((o) =>
+          keys.map((k) => JSON.stringify(String(o[k] ?? ""))).join(","),
+        ),
+      ];
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([lines.join("\r\n")], { type: "text/csv" }),
+      );
+      a.download = "nevared-orders-cents.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+  }
+  dash.onchange = (e) => {
+    if (e.target.id === "month" && e.target.value)
+      $("#adminBody").innerHTML = batches(data.settings);
+  };
+  const rev = (el) => {
+    const id = el.closest("[data-id]")?.dataset.id;
+    return {
+      id,
+      version: id
+        ? orders.find((o) => o.id === id).version
+        : data.settings.version,
+    };
+  };
+  dash.onclick = (e) => {
+    const el = e.target;
+    if (el.dataset.tab) {
+      view = el.dataset.tab;
+      draw();
+      return;
+    }
+    const action = el.dataset.action;
+    if (!action) return;
+    if (action === "more") return send({ action: "list", cursor: data.cursor });
+    if (
+      action === "cancel" &&
+      !confirm("Cancel this request and refund any confirmed payment?")
+    )
+      return;
+    send({ action, ...rev(el) });
+  };
+  dash.onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target,
+      action = f.dataset.submit,
+      body = { action, ...rev(f), capacity: {}, custom: {} };
+    for (const [k, v] of new FormData(f)) {
+      if (k.startsWith("qty-")) body.capacity[k.slice(4)] = +v;
+      else if (k.startsWith("custom-")) body.custom[k.slice(7)] = +v;
+      else
+        body[k] = ["shipping", "tax", "cents"].includes(k)
+          ? +v
+          : ["reviewed", "enabled"].includes(k)
+            ? true
+            : v;
+    }
+    if (action === "batch") body.month = $("#month").value;
+    if (
+      ["quote", "mode", "ship", "delay"].includes(action) &&
+      !confirm("Confirm this " + action + " update?")
+    )
+      return;
+    send(body);
+  };
+}

@@ -8,6 +8,21 @@ assert(
     !host.username &&
     !host.password,
 );
+const headers = {};
+if (
+  process.env.REVIEW === "1" &&
+  host.origin === "https://v3.nevared.pages.dev"
+) {
+  const r = await fetch(new URL("/unlock", host), {
+    method: "POST",
+    body: new URLSearchParams({
+      key: readFileSync(".local/v3/review.txt", "utf8"),
+    }),
+    redirect: "manual",
+  });
+  assert.equal(r.status, 303);
+  headers.cookie = r.headers.get("set-cookie").split(";")[0];
+}
 const files = readdirSync("dist", { recursive: true }).filter(
   (p) => statSync("dist/" + p).isFile() && !p.startsWith("_"),
 );
@@ -16,6 +31,8 @@ for (const file of files) {
   const route = "/" + file.replace(/index\.html$/, "");
   const r = await fetch(new URL(route, host), {
     signal: AbortSignal.timeout(18000),
+    headers,
+    redirect: file === "404.html" ? "follow" : "error",
   });
   const body = Buffer.from(await r.arrayBuffer());
   assert.equal(new URL(r.url).origin, host.origin);
@@ -37,6 +54,9 @@ for (const file of files) {
   }
   console.log(file, body.length);
 }
-const miss = await fetch(new URL("/page-unavailable-nevared/", host));
+const miss = await fetch(new URL("/page-unavailable-nevared/", host), {
+  headers,
+  redirect: "error",
+});
 assert.equal(miss.status, 404);
 console.log("Verified public files, headers and 404 on", host.origin);

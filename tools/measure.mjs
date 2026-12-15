@@ -8,6 +8,16 @@ const origin = process.argv[2] || "http://127.0.0.1:" + local.address().port;
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  if (process.env.REVIEW === "1" && origin === "https://v3.nevared.pages.dev") {
+    const fs = await import("node:fs");
+    const r = await p
+      .context()
+      .request.post(origin + "/unlock", {
+        form: { key: fs.readFileSync(".local/v3/review.txt", "utf8") },
+        maxRedirects: 0,
+      });
+    assert.equal(r.status(), 303);
+  }
   await p.goto(origin + "/");
   await p.waitForFunction(
     () => document.querySelector(".machine img").naturalWidth > 0,
@@ -32,16 +42,16 @@ try {
     "none",
   );
   await p.goto(origin + "/stations/8/");
-  await p.click('[data-image="detail"]');
+  await p.click('[data-image="8-1"]');
   await p.waitForFunction(
     () =>
-      document.querySelector(".photo img").src.endsWith("detail.webp") &&
+      document.querySelector(".photo img").src.endsWith("8-1.webp") &&
       document.querySelector(".photo img").naturalWidth > 0,
   );
-  await p.click('[data-image="eight"]');
+  await p.click('[data-image="8-0"]');
   await p.waitForFunction(
     () =>
-      document.querySelector(".photo img").src.endsWith("eight.webp") &&
+      document.querySelector(".photo img").src.endsWith("8-0.webp") &&
       document.querySelector(".photo img").naturalWidth > 0,
   );
   console.log(metrics);

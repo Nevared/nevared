@@ -1,69 +1,79 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import config from "../pricing.json" with { type: "json" };
-const out = "dist/";
+import { pages } from "../store/pages.mjs";
 const files = fs
-  .readdirSync(out, { recursive: true })
-  .filter((p) => !fs.lstatSync(out + p).isDirectory());
+  .readdirSync("dist", { recursive: true })
+  .filter((p) => !fs.statSync("dist/" + p).isDirectory());
 const expected = [
-  "index.html",
-  "marketplace/index.html",
-  "terms/index.html",
-  "stations/8/index.html",
-  "stations/4/index.html",
-  "preorder/index.html",
-  "robots.txt",
-  "brand.png",
-  "style.css",
-  "eight.webp",
-  "four.webp",
-  "detail.webp",
+  ...Object.keys(pages).map((k) => (k ? k + "/" : "") + "index.html"),
+  ...fs.readdirSync("store/media").map((f) => "media/" + f),
   "app.js",
+  "catalog.js",
+  "demo.js",
+  "orders.js",
+  "manage.js",
+  "prices.js",
+  "type.woff2",
+  "type-license.txt",
+  "style.css",
+  "robots.txt",
+  "sitemap.xml",
   "404.html",
   "_headers",
 ];
 assert.deepEqual(files.sort(), expected.sort());
-const read = (p) => fs.readFileSync(out + p, "utf8");
+const read = (k) => fs.readFileSync("dist/" + k, "utf8");
 for (const k of files) {
-  assert(!fs.lstatSync(out + k).isSymbolicLink());
-  const size = fs.statSync(out + k).size;
-  assert(size > 0 && size < 1024 * 1024, k);
-  if (/\.(webp|png)$/.test(k)) continue;
-  const text = read(k);
+  const s = fs.lstatSync("dist/" + k);
+  assert(s.isFile() && s.size > 0 && s.size < 1024 * 1024, k);
+  if (/\.(png|webp|woff2)$/.test(k)) continue;
+  const txt = read(k);
   assert(
-    !/sk_(test|live)_|whsec_|[.]local\/|\/admin|\/request|localhost|supplier|wholesale|BEGIN .*PRIVATE KEY|<form[^>]*method=|free shipping|in stock|@nevared.com/i.test(
-      text,
+    !/sk_(test|live)_|whsec_|\.local\/|\/admin|localhost|supplier|wholesale|BEGIN .*PRIVATE KEY|free shipping|in stock|ZBJ-|powerbankbj|alibaba\.com|Bajie|\.invalid/i.test(
+      txt,
     ),
     k,
   );
   if (!k.endsWith("html")) continue;
   assert(
-    text.includes('name="viewport"') &&
-      text.includes("noindex") &&
-      text.includes("<title>"),
+    txt.includes('name="viewport"') &&
+      txt.includes("noindex") &&
+      txt.includes("<title>") &&
+      txt.includes("<h1"),
+    k,
   );
   if (k !== "404.html")
-    assert(text.includes('name="description"') && text.includes("<h1>"));
-  for (const [, ref] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const url = new URL(ref, "https://nevared.com/" + k);
-    assert.equal(url.origin, "https://nevared.com");
+    assert(
+      txt.includes('name="description"') &&
+        txt.includes('rel="canonical"') &&
+        txt.includes('property="og:image"'),
+      k,
+    );
+  for (const [, ref] of txt.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (/^(mailto:|tel:)/.test(ref)) continue;
+    const u = new URL(ref, "https://nevared.com/" + k);
+    assert.equal(u.origin, "https://nevared.com");
     const key =
-      url.pathname.slice(1) + (url.pathname.endsWith("/") ? "index.html" : "");
+      u.pathname.slice(1) + (u.pathname.endsWith("/") ? "index.html" : "");
     assert(files.includes(key), ref);
-    if (url.hash)
-      assert(read(key).includes('id="' + url.hash.slice(1) + '"'), ref);
+    if (u.hash) assert(read(key).includes('id="' + u.hash.slice(1) + '"'), ref);
   }
 }
 assert.equal(config.stations[0].slots, 8);
 assert.equal(config.softwarePercent, 10);
-assert.equal(config.shipping.freeApproved, false);
 assert.equal(config.initialBatch.enabled, false);
 for (const p of config.stations) {
-  for (const v of [p.preorder, p.future])
-    assert(read("index.html").includes("$" + v.toLocaleString("en-US")));
+  const price = (n) => "$" + n.toLocaleString("en-US");
+  assert(read("stations/index.html").includes(price(p.future)));
   assert(
-    read("preorder/index.html").includes('data-price="' + p.preorder + '"'),
+    read("stations/" + p.slots + "/index.html").includes(price(p.preorder)),
   );
+  assert(read("preorder/index.html").includes(price(p.preorder)));
 }
 assert(read("_headers").includes("frame-ancestors 'none'"));
-console.log("Static file boundaries, links, prices and metadata checked");
+console.log(
+  "Checked",
+  files.length,
+  "public files, links, pricing and metadata",
+);

@@ -4,7 +4,7 @@ cd "${0:A:h}"
 export PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback:/Applications/ChatGPT.app/Contents/Resources:/opt/homebrew/bin:/usr/local/bin:$PATH"
 node export-public.mjs
 node tools/check.mjs
-export PORT=4519
+export PORT=4533
 url="http://127.0.0.1:$PORT/"
 if curl -fsS "$url" 2>/dev/null | grep -q NevaRed; then
  open "$url"

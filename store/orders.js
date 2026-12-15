@@ -1,0 +1,177 @@
+import { policies } from "./catalog.js";
+export async function start({
+  $,
+  all,
+  dollars,
+  escape,
+  api,
+  stat,
+  names,
+  notice,
+  cart,
+  save,
+}) {
+  const form = $("#message,#order"),
+    track = $("#track");
+  const money = (n) => dollars(n / 100);
+  if (form) {
+    const order = form.id === "order",
+      msg = form.querySelector("[role=status]"),
+      button = form.querySelector("button");
+    const info = document.createElement("p");
+    info.className = "note";
+    form.prepend(info);
+    button.disabled = true;
+    try {
+      const c = await api("catalog");
+      if (c.staging)
+        info.textContent =
+          "Staging only. Use fictional details. No live orders or email.";
+      if (order) {
+        stat("checkout_start");
+        const list = form.elements.batch;
+        list.replaceChildren(
+          ...c.batches.map(
+            ({ month, start, end }) =>
+              new Option(
+                new Date(month + "-01T12:00Z").toLocaleDateString("en-US", {
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "UTC",
+                }) + (start ? " · " + start + " to " + end : " · Target"),
+                month,
+              ),
+          ),
+        );
+        $("#mode").innerHTML =
+          '<p class="note">' +
+          (c.mode === "open"
+            ? "Pay by card after approval."
+            : "Quote requests only. No payment is due.") +
+          "</p>";
+      }
+      button.disabled = false;
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      button.disabled = true;
+      msg.textContent = "Submitting…";
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        const res = await api("request", {
+          ...data,
+          kind: order ? "order" : location.pathname.split("/")[1],
+          cart: order ? cart : {},
+          agree: data.agree === "on",
+          terms: policies,
+        });
+        if (order) {
+          stat("quote_request");
+          for (const id in cart) delete cart[id];
+          save();
+        }
+        location.assign("/tracking/#" + res.key);
+      } catch (e) {
+        msg.textContent = e.message;
+        button.disabled = false;
+      }
+    };
+  }
+  if (!track) return;
+  const area = $("#record"),
+    result = track.querySelector("[role=status]");
+  let key = location.hash.slice(1) || sessionStorage.getItem("order-key");
+  if (location.hash) history.replaceState(null, "", "/tracking/");
+  async function view(action = "refresh", version) {
+    result.textContent = "";
+    area.replaceChildren();
+    try {
+      const o = await api("customer", { action, key, version });
+      sessionStorage.setItem("order-key", key);
+      track.hidden = true;
+      const labels = {
+        received: "Request received",
+        quoted: "Your quote",
+        paid: "Payment confirmed",
+        delay: "Dispatch delayed",
+        creating: "Preparing payment",
+        pending: "Awaiting payment confirmation",
+        shipped: "Dispatched",
+        refunding: "Refund in progress",
+        refunded: "Refund confirmed",
+        cancelled: "Cancelled",
+        expired: "Checkout expired",
+        failed: "Payment failed",
+        refund_review: "Refund under review",
+      };
+      const line = (k, v) =>
+        `<div class="line row"><span>${escape(k)}</span><b>${escape(v)}</b></div>`;
+      area.innerHTML = `<article class="panel record"><small>${o.staging ? "STAGING · " : ""}${escape(o.id)}</small><h2>${labels[o.status]}</h2>
+ <p>Save this private key to check your request later. Anyone with the key can manage the request.</p><small>${escape(key)}</small><button class="plain" id="copyKey">Copy tracking key</button>
+ ${o.lines.map((l) => line(l.qty + " × " + l.name, l.price !== null ? money(l.price * l.qty) : "By quote")).join("")}
+ ${o.batch ? line("Batch", o.batch) : ""}${o.start ? line("Dispatch", o.start + " to " + o.end) : ""}
+ ${o.total != null ? line("Shipping", money(o.shipping)) + line("Tax", money(o.tax)) + line("Total", money(o.total)) : ""}
+ ${o.reply ? `<p>${escape(o.reply)}</p>` : ""}${o.tracking ? line("Shipment tracking", o.tracking) : ""}
+ ${o.status === "delay" ? `<p>We propose shipping by ${escape(o.proposed)}. Accept before ${escape(o.respondBy)} UTC or cancel for a full refund. Without your consent, we’ll cancel and issue a refund.</p><button class="btn" id="accept">Accept revised date</button>` : ""}
+ ${o.pay ? `<label class="consent"><input type="checkbox" id="agree"><span>I agree to the full payment of ${money(o.total)}, dispatch window, <a href="/preorders/">preorder terms</a>, <a href="/refunds/">refund policy</a> and the <a href="/agreement/">10% software and service fee on gross rentals plus separate payment processing</a>.</span></label><button class="btn" id="pay" disabled>${o.staging ? "Test checkout" : "Pay with Stripe"} · ${money(o.total)}</button>` : o.status === "quoted" ? "<p>No payment is available for this quote. Contact us to review availability.</p>" : ""}
+ ${["quoted", "received", "pending", "paid", "delay"].includes(o.status) && o.kind === "order" ? '<button class="plain" id="cancel">Cancel ' + (["paid", "delay"].includes(o.status) ? "and refund" : "request") + "</button>" : ""}
+ <details><summary>History</summary>${o.history.map(([t, label]) => line(new Date(t).toLocaleDateString(), label)).join("")}</details><div class="actions"><button class="plain" id="refresh">Refresh status</button><button class="plain" id="forget">Clear this session</button></div></article>`;
+      if (o.status === "paid" && !sessionStorage.getItem("paid-" + o.id)) {
+        stat("purchase");
+        sessionStorage.setItem("paid-" + o.id, "1");
+      }
+      $("#refresh").onclick = () => view();
+      $("#forget").onclick = () => {
+        sessionStorage.removeItem("order-key");
+        location.replace("/tracking/");
+      };
+      $("#copyKey").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(key);
+          notice("Key copied.");
+        } catch {
+          notice("Select the key to copy it.");
+        }
+      };
+      if ($("#accept")) $("#accept").onclick = () => view("accept", o.version);
+      if ($("#cancel"))
+        $("#cancel").onclick = () => {
+          if (
+            confirm(
+              "Cancel this request? Paid, unshipped orders will be refunded.",
+            )
+          )
+            view("cancel", o.version);
+        };
+      if (o.pay) {
+        $("#agree").onchange = (e) => ($("#pay").disabled = !e.target.checked);
+        $("#pay").onclick = async (e) => {
+          e.target.disabled = true;
+          try {
+            const r = await api("checkout", {
+              key,
+              version: o.version,
+              agree: $("#agree").checked,
+            });
+            if (new URL(r.url).origin === "https://checkout.stripe.com")
+              location.assign(r.url);
+          } catch (err) {
+            notice(err.message);
+            await view();
+          }
+        };
+      }
+    } catch (e) {
+      result.textContent = e.message;
+      track.hidden = false;
+    }
+  }
+  track.onsubmit = (e) => {
+    e.preventDefault();
+    key = track.elements.key.value.trim();
+    view();
+  };
+  if (key) await view();
+}
