@@ -12,10 +12,11 @@
 ## Migration gates
 
 - [x] Verify remote source and tag history in the private GitHub repository.
-- [ ] Verify Git-linked Pages builds and separate staging and production branches.
-- [ ] Obtain approval for exact production domain and redirect changes before attaching either hostname.
-- [ ] Verify certificates, redirects, DNSSEC, protected email records and production parity after cutover.
-- [ ] Test hosted rollback when a second retained deployment is available. Retain the original publication until authorized to retire it.
+- [x] Verify Git-linked Pages builds and separate staging and production branches.
+- [x] Obtain approval for exact production domain and redirect changes before attaching either hostname.
+- [x] Verify certificates, redirects, DNSSEC, protected email records and production parity after cutover.
+- [x] Confirm the previous production version is selectable for rollback and verify its contents over HTTPS.
+- [ ] Exercise a live rollback only during an authorized recovery or drill. Retain the original publication until authorized to retire it.
 
 ## Commercial launch gates
 

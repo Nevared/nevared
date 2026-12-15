@@ -28,6 +28,8 @@ Use cents. Gross = rental count × average rental in cents. Round Stripe process
 
 ## Source and operations
 
+Production is https://nevared.com, with www redirected to the HTTPS apex. Private source is Nevared/nevared. Cloudflare Pages builds main at https://main.nevared.pages.dev and production at https://nevared.pages.dev. Preserve the certificate challenge exclusion. Run the domain and live checks in DEPLOYMENT_GUIDE.md after an approved release.
+
 - views.mjs and public/ own templates, media, scripts and styles. export-public.mjs combines these into dist/ for the six public routes, static assets, error page and headers. Never hand-edit dist/. The public planner can copy a URL with size and quantity. It cannot take payments or submit contact data. Marketplace is informational.
 - pricing.json supplies catalog data and the approved public target. The local dashboard manages simulated batches in SQLite. Use LOCAL_BATCH_PREVIEW=1 only for local preview with explicit month arguments. Keep builds reproducible by confirming approved public changes in source. No production build reads the test database.
 - server.mjs and store.mjs run a separate loopback-only Node sandbox. They contain test Stripe support, review, notifications, approval, cancellation, delays and refund flows. They are not a production Worker. Never publish the project root, .local, archive, admin endpoints, secrets, local orders or mail.

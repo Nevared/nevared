@@ -2,11 +2,13 @@
 
 Double-click **Preview NevaRed.command** in Finder. Leave the Terminal window open while reviewing. Open [the local preview](http://127.0.0.1:4519/) on this Mac. If another preview is already running, refresh after rebuilding. The launcher serves only the public output. It does not publish anything.
 
-[Independent storefront](https://nevared.pages.dev/) · [Private GitHub project](https://github.com/Nevared/nevared) · [Original site](https://nevared.cristiancraft.chatgpt.site/) · [Progress](PROGRESS.md) · [Next tasks](REMAINING_TASKS.md) · [Deployment and recovery](DEPLOYMENT_GUIDE.md)
+[Live website](https://nevared.com/) · [Preview new changes](https://main.nevared.pages.dev/) · [Production mirror](https://nevared.pages.dev/) · [Private GitHub project](https://github.com/Nevared/nevared) · [Original site](https://nevared.cristiancraft.chatgpt.site/) · [Progress](PROGRESS.md) · [Next tasks](REMAINING_TASKS.md) · [Deployment and recovery](DEPLOYMENT_GUIDE.md)
 
 ## Requesting edits
 
 Open this folder in Codex and describe the change. For example, “Update the 8-slot product introduction, leave the prices alone, test it on mobile and show me a preview before publishing.” Give feedback until the preview looks right. Specify whether you approve saving to GitHub, staging, or releasing that version. Changes to the public domain require separate DNS review.
+
+The main branch builds the preview automatically. Only approved releases go to the production branch. Both web links can be viewed on a phone. Keep private business files outside this project.
 
 ## What runs where
 

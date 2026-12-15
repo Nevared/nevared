@@ -1,7 +1,15 @@
 {
- "description":"NevaRed HTTPS and primary hostname",
- "action":"redirect",
- "expression":"(http.host eq \"www.nevared.com\") or (http.host eq \"nevared.com\" and not ssl)",
- "action_parameters":{"from_value":{"status_code":301,"target_url":{"expression":"concat(\"https://nevared.com\", http.request.uri.path)"},"preserve_query_string":true}},
- "enabled":true
+  "description": "NevaRed HTTPS and primary hostname",
+  "action": "redirect",
+  "expression": "((http.host eq \"www.nevared.com\") or (http.host eq \"nevared.com\" and not ssl)) and not starts_with(http.request.uri.path, \"/.well-known/acme-challenge/\")",
+  "action_parameters": {
+    "from_value": {
+      "status_code": 301,
+      "target_url": {
+        "expression": "concat(\"https://nevared.com\", http.request.uri.path)"
+      },
+      "preserve_query_string": true
+    }
+  },
+  "enabled": true
 }
