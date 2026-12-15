@@ -1,0 +1,26 @@
+# NevaRed website development
+
+Double-click **Preview NevaRed.command** in Finder. Leave the Terminal window open while reviewing. Open [the local preview](http://127.0.0.1:4519/) on this Mac. If another preview is already running, refresh after rebuilding. The launcher serves only the public output. It does not publish anything.
+
+[Current public site](https://nevared.cristiancraft.chatgpt.site/) · [Progress](PROGRESS.md) · [Next tasks](REMAINING_TASKS.md) · [Deployment and recovery](DEPLOYMENT_GUIDE.md)
+
+## Requesting edits
+
+Open this folder in Codex and describe the change. For example, “Update the 8-slot product introduction, leave the prices alone, test it on mobile and show me a preview before publishing.” Give feedback until the preview looks right. Specify whether you approve saving to GitHub, staging, or releasing that version. Changes to the public domain require separate DNS review.
+
+## What runs where
+
+The storefront has six pages, a calculator, a shareable station planner and a future Marketplace page. No customer account, contact form, order submission or checkout appears on the public site. The local test server includes simulated preorder and quote requests. It must stay private. The archive includes all original published assets. No video was linked by the original storefront.
+
+| Task | Command from this folder |
+| --- | --- |
+| Restore tools on a new computer with Node 24, pnpm and Chrome | `pnpm install --frozen-lockfile --ignore-scripts` |
+| Build public output | `node export-public.mjs` |
+| Open loopback server after a build | `node tools/serve.mjs` |
+| Test the build and local checkout workflows | `node tools/verify.mjs` |
+| Compare against the original | `node tools/parity.mjs` |
+| Start the separate private test application | `node server.mjs` |
+
+The private test site is at [port 4173](http://127.0.0.1:4173/). Use only fictional data. The [admin dashboard](http://127.0.0.1:4173/admin) uses a local key generated on first launch at .local/admin.key. Keep it private. With no Stripe credentials the server simulates payments. Email stays in a local outbox unless an isolated SMTP capture port is configured. Use test credentials only via the process environment. Never save them in tracked files.
+
+For a rehearsal, create a future test batch with a cutoff, dispatch range, enabled compact products and quantities. Submit a sample request, approve a test rate through the dashboard, open the order, accept the terms and simulate payment. Review notifications, delays and refunds there. Leave the advertised batch disabled. Tests use temporary records.

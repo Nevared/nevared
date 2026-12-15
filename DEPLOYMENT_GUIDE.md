@@ -1,0 +1,46 @@
+# Deployment and recovery
+
+## Recommended setup
+
+Use Cloudflare Pages Free for the six-page static storefront. The original site runs no hosted APIs. The independent [preview](https://nevared-preview.pages.dev/) contains only the public dist files. It is public and marked noindex. Keep the [original site](https://nevared.cristiancraft.chatgpt.site/) available until the migration is verified. The private repository is [Nevared/nevared](https://github.com/Nevared/nevared). Only reviewed public assets belong in dist.
+
+The preview is a separate direct upload project. Cloudflare does not allow [switching Direct Upload to Git integration](https://developers.cloudflare.com/pages/get-started/direct-upload/). Use a separate Git-integrated Pages project for automated builds and the eventual domain. Limit the [Cloudflare GitHub app](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/) to this one repo. No deployment credential needs to be stored in GitHub. Avoid the default automatic production branch until production is selected explicitly.
+
+## Workflow
+
+1. Work locally in this Desktop folder. Run node tools/verify.mjs. Have the owner review the preview and approve the change. Keep unreviewed changes out of GitHub.
+2. Stage explicit reviewed paths, inspect git diff --cached and git status, run node tools/audit.mjs, commit, and push main to origin. No force pushes. Check that the remote SHA matches the intended commit.
+3. Git-integrated Pages configuration uses the root directory, no framework, Node 24, build command `node tools/verify.mjs --build-only`, output directory `dist`. Keep development dependencies available. The build runs the exporter, public file and link checks and six Node tests. Browser checks run locally. Use main for staging builds and production as the [production branch](https://developers.cloudflare.com/pages/configuration/branch-build-controls/). Preview URLs can be public. Review only fictional examples.
+4. Verify the staging URL and check its SHA in Cloudflare. Run `node tests/public-check.mjs https://STAGING-HOST` and `node tools/measure.mjs https://STAGING-HOST`. Use the origin without a trailing slash. Check photo rendering, CSP and noindex. Ensure that the owner approves the exact build before promotion.
+5. For a dry run, on clean main use `node tools/release.mjs --check "$(git rev-parse HEAD)"`. After explicit production approval only, use `node tools/release.mjs --publish-approved FULL_REVIEWED_COMMIT_ID`. This verifies the local version, checks origin/main and pushes that revision to production without force. Branch pushes outside this helper can bypass local checks. Keep production writes restricted. Confirm the deployed revision and repeat smoke tests before closing a release. No automatic DNS changes.
+6. Record the approved hash, time, URL, tests and rollback target in PROGRESS.md. Do not remove noindex or enable payments as part of ordinary deployment. At marketing launch review canonical URLs, robots policy, sitemap and share previews separately.
+
+## DNS change proposal awaiting approval
+
+The registrar remains Porkbun. Current Cloudflare nameservers are amber.ns.cloudflare.com and michael.ns.cloudflare.com. The apex and wildcard both point to uixie.porkbun.com, DNS only. The www host inherits the wildcard. No separate www record appeared in the dashboard.
+
+| Name | Current | Proposed after approval |
+| --- | --- | --- |
+| @ | Parking CNAME | Replace only this web CNAME with the verified production Pages hostname, proxied and flattened at the apex |
+| www | Inherits wildcard | Add explicit proxied CNAME to the same Pages hostname |
+| * | Parking CNAME | Preserve |
+| Mail, verification and delegation | Existing values | Preserve without edits |
+
+Before touching the custom domains or DNS, show the owner the exact hostname and changes and obtain approval. Capture a fresh zone backup privately. Check the baseline with node tools/dns-check.mjs. It compares hashes of NS, DS, MX, apex TXT, DKIM, DMARC and ACME TXT responses. The baseline is local only. Check DNSSEC validation and Cloudflare security settings separately. Do not alter SPF, Zoho verification, any MX, zmail._domainkey, _dmarc, either _acme-challenge value, nameservers, DNSSEC or existing security settings.
+
+After approval use [Pages custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/) to associate both names. Cloudflare may create records during association. Review conflicts, ensure the apex CNAME is flattened and confirm both certificates. Use a scoped Cloudflare Single Redirect for www and HTTP apex. The proposed standalone rule is in ops/redirect.json. Do not replace a zone ruleset. Test /preorder/?slots=4&qty=3 for a single permanent redirect to the HTTPS apex retaining the path and query. Confirm production links, HTTPS, DNSSEC validation, DNS hashes and mail delivery with owner approval. Avoid global SSL mode changes.
+
+## Recovery
+
+- To inspect the original published export without overwriting work, create a new folder outside this checkout and run `git archive original-sites-v1 archive/dist | tar -xf - -C /path/to/empty-folder`. This snapshot contains the historical public files. Use the independent migration tag for the runnable project.
+- To recover the whole project, clone the private repository into a new folder, switch to a known-good tag on a recovery branch, install locked dependencies and run full verification. The local tag independent-v1 identifies the first independent build. An approved git revert on main preserves history. Test and promote it through the same steps. Never reset or overwrite user edits.
+- For an incident, use the affected project's [Pages rollback](https://developers.cloudflare.com/pages/configuration/rollbacks/) to a retained successful production deployment after approval. Preview deployments cannot be selected. If there is no earlier production build, redeploy the known-good export. Align Git before any further promotion. A code rollback does not restore database changes.
+- If the domain cutover fails, stop releases, check the saved zone and obtain approval for any DNS rollback. Restore only the apex parking CNAME with its original DNS-only 10-minute TTL and remove only the new www record to restore wildcard inheritance. This restores parking. The original Sites link remains separately available.
+- The Desktop checkout uses a repository-only SSH deploy key. The private key lives outside the checkout. If the Mac is compromised, revoke NevaRed Desktop Git in this repository's deploy key settings. Never share keys or copy them with project archives.
+
+## Expected costs and growth
+
+- The static hosting target is $0 per month on Pages Free. [Static requests](https://developers.cloudflare.com/pages/functions/pricing/) are free and unlimited. [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) include 500 builds per month, one concurrent build, 20,000 files and 25 MiB per file. GitHub private source storage fits the free personal workflow. Existing domain renewal and Zoho charges continue under their own plans. No paid service was requested.
+- [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) includes 100,000 free dynamic requests per day and 10 ms CPU per invocation. Workers Paid starts at $5 per account monthly with 10 million requests and 30 million CPU milliseconds included, then $0.30 and $0.02 per respective additional million. Storage, email, monitoring, authentication and payment processing can incur separate costs. Recheck rates and obtain approval before spending.
+- Pages serves the commercial storefront. For real ecommerce, add an authenticated Workers API with a durable order database, signed Stripe webhooks, background retries, a transactional email provider and audited role-based administration. Migrate the local Node SQLite and SMTP prototype deliberately. Use an appropriate gateway if the machine protocol requires persistent device connections. Evaluate Stripe Connect, merchant onboarding, payment reconciliation and per-rental fee rounding before automatic collection. Marketplace trading and performance verification need their own authorization and fraud controls.
+- Workers Static Assets is a strong alternative as dynamic endpoints grow. [Netlify Free](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/) has a shared 300-credit monthly allowance. [Vercel Hobby](https://vercel.com/docs/plans/hobby) is limited to noncommercial personal use. Neither offers an advantage for this small static migration on an existing Cloudflare zone.
