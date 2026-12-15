@@ -29,7 +29,7 @@ assert.equal(git("rev-parse", "HEAD"), sha);
 if (mode === "--publish-approved") {
   const origin = git("remote", "get-url", "--push", "origin");
   assert(
-    /^(git@github\.com:|https:\/\/github\.com\/)[a-z0-9-]+\/nevared(\.git)?$/i.test(
+    /^(git@github\.com:|https:\/\/github\.com\/)Nevared\/nevared(\.git)?$/i.test(
       origin,
     ),
     "Unexpected release remote",

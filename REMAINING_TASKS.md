@@ -11,7 +11,7 @@
 
 ## Migration gates
 
-- [ ] Verify remote source and tag history in the private GitHub repository.
+- [x] Verify remote source and tag history in the private GitHub repository.
 - [ ] Verify Git-linked Pages builds and separate staging and production branches.
 - [ ] Obtain approval for exact production domain and redirect changes before attaching either hostname.
 - [ ] Verify certificates, redirects, DNSSEC, protected email records and production parity after cutover.

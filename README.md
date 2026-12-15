@@ -2,7 +2,7 @@
 
 Double-click **Preview NevaRed.command** in Finder. Leave the Terminal window open while reviewing. Open [the local preview](http://127.0.0.1:4519/) on this Mac. If another preview is already running, refresh after rebuilding. The launcher serves only the public output. It does not publish anything.
 
-[Current public site](https://nevared.cristiancraft.chatgpt.site/) · [Progress](PROGRESS.md) · [Next tasks](REMAINING_TASKS.md) · [Deployment and recovery](DEPLOYMENT_GUIDE.md)
+[Independent storefront](https://nevared.pages.dev/) · [Private GitHub project](https://github.com/Nevared/nevared) · [Original site](https://nevared.cristiancraft.chatgpt.site/) · [Progress](PROGRESS.md) · [Next tasks](REMAINING_TASKS.md) · [Deployment and recovery](DEPLOYMENT_GUIDE.md)
 
 ## Requesting edits
 

@@ -4,14 +4,14 @@
 
 Use Cloudflare Pages Free for the six-page static storefront. The original site runs no hosted APIs. The independent [preview](https://nevared-preview.pages.dev/) contains only the public dist files. It is public and marked noindex. Keep the [original site](https://nevared.cristiancraft.chatgpt.site/) available until the migration is verified. The private repository is [Nevared/nevared](https://github.com/Nevared/nevared). Only reviewed public assets belong in dist.
 
-The preview is a separate direct upload project. Cloudflare does not allow [switching Direct Upload to Git integration](https://developers.cloudflare.com/pages/get-started/direct-upload/). Use a separate Git-integrated Pages project for automated builds and the eventual domain. Limit the [Cloudflare GitHub app](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/) to this one repo. No deployment credential needs to be stored in GitHub. Avoid the default automatic production branch until production is selected explicitly.
+The preview is a separate direct upload project. Cloudflare does not allow [switching Direct Upload to Git integration](https://developers.cloudflare.com/pages/get-started/direct-upload/). The separate Git-integrated [nevared project](https://nevared.pages.dev/) automatically builds production from the production branch and previews from main. The direct upload is a fixed copy and does not follow Git pushes. Limit the [Cloudflare GitHub app](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/) to this one repo. No deployment credential needs to be stored in GitHub. Avoid the default automatic production branch until production is selected explicitly.
 
 ## Workflow
 
 1. Work locally in this Desktop folder. Run node tools/verify.mjs. Have the owner review the preview and approve the change. Keep unreviewed changes out of GitHub.
 2. Stage explicit reviewed paths, inspect git diff --cached and git status, run node tools/audit.mjs, commit, and push main to origin. No force pushes. Check that the remote SHA matches the intended commit.
 3. Git-integrated Pages configuration uses the root directory, no framework, Node 24, build command `node tools/verify.mjs --build-only`, output directory `dist`. Keep development dependencies available. The build runs the exporter, public file and link checks and six Node tests. Browser checks run locally. Use main for staging builds and production as the [production branch](https://developers.cloudflare.com/pages/configuration/branch-build-controls/). Preview URLs can be public. Review only fictional examples.
-4. Verify the staging URL and check its SHA in Cloudflare. Run `node tests/public-check.mjs https://STAGING-HOST` and `node tools/measure.mjs https://STAGING-HOST`. Use the origin without a trailing slash. Check photo rendering, CSP and noindex. Ensure that the owner approves the exact build before promotion.
+4. Verify the staging URL and check its SHA in Cloudflare. Run `node tools/remote-check.mjs https://STAGING-HOST`, `node tests/public-check.mjs https://STAGING-HOST` and `node tools/measure.mjs https://STAGING-HOST`. Use the origin without a trailing slash. Check photo rendering, CSP and noindex. Ensure that the owner approves the exact build before promotion.
 5. For a dry run, on clean main use `node tools/release.mjs --check "$(git rev-parse HEAD)"`. After explicit production approval only, use `node tools/release.mjs --publish-approved FULL_REVIEWED_COMMIT_ID`. This verifies the local version, checks origin/main and pushes that revision to production without force. Branch pushes outside this helper can bypass local checks. Keep production writes restricted. Confirm the deployed revision and repeat smoke tests before closing a release. No automatic DNS changes.
 6. Record the approved hash, time, URL, tests and rollback target in PROGRESS.md. Do not remove noindex or enable payments as part of ordinary deployment. At marketing launch review canonical URLs, robots policy, sitemap and share previews separately.
 
@@ -21,7 +21,7 @@ The registrar remains Porkbun. Current Cloudflare nameservers are amber.ns.cloud
 
 | Name | Current | Proposed after approval |
 | --- | --- | --- |
-| @ | Parking CNAME | Replace only this web CNAME with the verified production Pages hostname, proxied and flattened at the apex |
+| @ | Parking CNAME | Replace only this web CNAME with nevared.pages.dev, proxied and flattened at the apex |
 | www | Inherits wildcard | Add explicit proxied CNAME to the same Pages hostname |
 | * | Parking CNAME | Preserve |
 | Mail, verification and delegation | Existing values | Preserve without edits |
