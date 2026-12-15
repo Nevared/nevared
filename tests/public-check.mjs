@@ -12,7 +12,7 @@ const b = await chromium.launch({ channel: "chrome" }),
     reducedMotion: "reduce",
   });
 const p = await ctx.newPage();
-p.setDefaultTimeout(6000);
+p.setDefaultTimeout(remote ? 18000 : 6500);
 const errors = [],
   audit = [],
   times = [];
@@ -28,7 +28,8 @@ p.on("response", (r) => {
 const go = async (route) => {
   const resp = await p.goto(origin + route);
   assert.equal(resp.status(), 200, route);
-  await p.locator("h1").waitFor();await p.locator("body[data-ready]").waitFor();
+  await p.locator("h1").waitFor();
+  await p.locator("body[data-ready]").waitFor();
 };
 const click = (css) => p.locator(css).first().click();
 const val = async (css) => p.locator(css).first().innerText();
@@ -134,7 +135,8 @@ try {
   assert.equal(await val("#monthly"), "$2,130");
   await click("#choose");
   await p.waitForURL("**/cart/");
-  await p.locator(".sum").waitFor();assert.match(await val(".sum"), /1,698/);
+  await p.locator(".sum").waitFor();
+  assert.match(await val(".sum"), /1,698/);
   await go("/stations/4/");
   await click(".add button");
   await go("/accessories/");
@@ -143,7 +145,8 @@ try {
   assert.equal(await p.locator(".cartRow").count(), 3);
   await p.fill('[data-qty="8"]', "1");
   await p.press('[data-qty="8"]', "Tab");
-  await p.locator(".sum").waitFor();assert.match(await val(".sum"), /1,548/);
+  await p.locator(".sum").waitFor();
+  assert.match(await val(".sum"), /1,548/);
   await click('[data-remove="bank"]');
   await click("#share");
   await p.waitForFunction(() =>
@@ -196,13 +199,65 @@ try {
       await click("#forget");
     }
     await go("/manage/");
-    await fill("secret", readFileSync(".local/v3/manager.txt", "utf8"));
+    await fill(
+      "secret",
+      (!remote && process.env.LOCAL_VERIFY_KEY) ||
+        readFileSync(".local/v3/manager.txt", "utf8"),
+    );
     await click("#login button");
     await p.locator("#results article").first().waitFor();
     await click('[data-tab="Customers"]');
     assert.match(await val("#adminBody"), /qa@example.invalid/);
     await click('[data-tab="Batches"]');
     await p.locator("#month").waitFor();
+    if (!remote && process.env.LOCAL_VERIFY_KEY) {
+      const operation = async (selector) => {
+        const done = p.waitForResponse(
+          (r) => r.url() === origin + "/api/manage",
+        );
+        await click(selector);
+        const r = await done;
+        assert.equal(r.status(), 200, selector);
+        await p.waitForFunction(
+          () => !document.querySelector("#dashboard").inert,
+        );
+        return r.json();
+      };
+      const day = (n) =>
+        new Date(Date.now() + 86400000 * n).toISOString().slice(0, 10);
+      await fill("cutoff", day(8));
+      await fill("start", day(10));
+      await fill("end", day(20));
+      await fill("qty-4", "5");
+      await fill("qty-8", "3");
+      await p.check("[name=enabled]");
+      const saved = await operation("[data-submit=batch] button");
+      assert.equal(saved.settings.batches["2027-02"].capacity["8"], 3);
+      await fill("cents", "2100");
+      const prices = await operation("[data-submit=accessory] button");
+      assert.equal(prices.settings.accessories.bank, 2100);
+      await click('[data-tab="Requests"]');
+      await click("#results article summary");
+      await fill("reply", "QA reply");
+      const reply = await operation(
+        "#results article [data-submit=reply] button",
+      );
+      assert.equal(reply.orders[0].reply, "QA reply");
+      assert.equal(
+        (await operation("[data-action=pause]")).settings.mode,
+        "closed",
+      );
+      const download = p.waitForEvent("download");
+      await click("#export");
+      assert.match(
+        readFileSync(await (await download).path(), "utf8"),
+        /cancelled/,
+      );
+      console.log(
+        "Manager capacity, accessory pricing, customer update, pause and accounting export passed",
+      );
+    }
+
     await click('[data-tab="Requests"]');
     await click('[data-action="sweep"]');
     await p.waitForFunction(() => !document.querySelector("#dashboard").inert);

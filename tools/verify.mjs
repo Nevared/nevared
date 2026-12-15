@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { hash, random } from "../commerce/providers.js";
 import { preview } from "./serve.mjs";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -9,7 +10,11 @@ run("export-public.mjs");
 run("tools/check.mjs");
 run("--test", "test.mjs", "tests/commerce.mjs");
 if (!process.argv.includes("--build-only")) {
-  const local = preview().listen(0, "127.0.0.1");
+  const key = random();
+  const local = preview("dist", ":memory:", await hash(key)).listen(
+    0,
+    "127.0.0.1",
+  );
   await once(local, "listening");
   try {
     const origin = "http://127.0.0.1:" + local.address().port;
@@ -24,6 +29,7 @@ if (!process.argv.includes("--build-only")) {
     const [status] = await once(
       spawn(process.execPath, ["tests/public-check.mjs", origin], {
         stdio: "inherit",
+        env: { ...process.env, LOCAL_VERIFY_KEY: key },
       }),
       "exit",
     );

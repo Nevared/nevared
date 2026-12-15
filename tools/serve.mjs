@@ -14,7 +14,7 @@ const mime = {
   ".woff2": "font/woff2",
   ".xml": "application/xml",
 };
-export function preview(dir = "dist", file = ":memory:") {
+export function preview(dir = "dist", file = ":memory:", managerDigest) {
   const db = localDb(file);
   const headers = Object.fromEntries(
     fs
@@ -41,7 +41,13 @@ export function preview(dir = "dist", file = ":memory:") {
           body: req,
           duplex: "half",
         });
-        const r = await handle(request, { DB: db }, null, undefined, true);
+        const r = await handle(
+          request,
+          { DB: db, PREVIEW_ADMIN_DIGEST: managerDigest },
+          null,
+          undefined,
+          true,
+        );
         res.writeHead(r.status, Object.fromEntries(r.headers));
         return res.end(await r.text());
       }

@@ -1,3 +1,29 @@
+# NevaRed V3 • December 15, 2026
+
+[Protected storefront](https://v3.nevared.pages.dev/) · [Launch and recovery](V3-LAUNCH.md) · [Approval checklist](REMAINING_TASKS.md)
+
+## Delivered in staging
+
+- Preserved the independent website, original export, pricing.json, local order prototype, Git history, production branch, DNS and mail configuration. Remote tag pre-v3-live points to production 124f94d.
+- Rebuilt the black and green storefront with responsive typography, photo galleries, touch and keyboard navigation, zoom, accessible menus, reduced motion, product transitions, and four labeled concept illustrations. Marketplace stays out of primary navigation. The legacy planner remains available.
+- Implemented 33 routes with navigation and footer, local media, seven station pages, reference spec downloads, accessory and battery listings, installation, FAQ, contact, support, bulk, tracking, cart, checkout, manager and draft legal pages. Used approved prices and separate future pricing. Larger stations remain quote-only.
+- Added the simulated Operator walkthrough and a calculator with daily rentals, operating days, optional venue commission, processing, software, payback and cart handoff. Fees appear before commitment. No rental system or machine is connected.
+- Implemented mixed carts, quantities, removal and sharing, guest requests, persistent D1 records and outbox, private tracking, configuration review, quoted shipping and tax, approval-controlled batches, stock reservation, checkout, webhook verification, cancellation, delay consent, reconciliation, tracking and refund states. Added a separate future rental workflow with test fixtures.
+- Added a manager with a separate credential, order/customer views, replies, CSV export, configurable stock, rates for approved accessories, sales modes and emergency pause. Prepared a separate scheduled Worker and Zoho sender. Neither is activated.
+- Added canonical URLs, metadata, Product JSON-LD, sitemap, robots exclusions, noindex, a strict content policy, request size and origin checks, throttling and event hooks. No third-party analytics destinations are enabled.
+- Kept originals, sourcing evidence, quotes, comparison notes, access keys and screenshots outside the repository. The business Mac holds the private verification packet. No new fees or subscriptions were enabled.
+
+## Verification and limits
+
+The full local run passed 18 Node tests and a four-width Chrome sweep (320, 390, 768 and 1440). Automated axe checks at 390 reported zero violations for the selected WCAG 2.0/2.1 A and AA rules on initial page states. The separate legacy simulated order and refund flow passed. The protected Cloudflare build accepted fictional contact, support, bulk and checkout requests, tracking, guest cancellation, manager login and reconciliation. Mobile and desktop screenshots are in the local review packet.
+
+The initial build needed a JSON compatibility fix for the Pages bundler. Temporary edge misses cleared on retest. Production homepage SHA-256 matched the saved original. Redirect, DNSSEC and protected-record checks passed on repeat. Performance samples are browser observations, not field metrics. External Stripe, real inbox, physical equipment, production restore and legal or product compliance testing remain open.
+
+---
+
+# Historical migration log
+
+
 # Migration progress
 
 ## December 15, 2026

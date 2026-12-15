@@ -1,0 +1,16 @@
+name = "nevared-staging-maintenance"
+main = "maintenance.js"
+compatibility_date = "2026-01-01"
+workers_dev = false
+[vars]
+ORIGIN = "https://v3.nevared.pages.dev"
+[triggers]
+crons = ["*/5 * * * *"]
+
+[env.production]
+name = "nevared-production-maintenance"
+workers_dev = false
+[env.production.vars]
+ORIGIN = "https://nevared.com"
+[env.production.triggers]
+crons = ["*/5 * * * *"]

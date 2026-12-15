@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { pages } from "./store/pages.mjs";
+import { pages, sheets } from "./store/pages.mjs";
 import config from "./pricing.json" with { type: "json" };
 const out = "dist/";
 fs.mkdirSync(out, { recursive: true });
@@ -8,6 +8,8 @@ for (const path in pages) {
   fs.mkdirSync(out + path, { recursive: true });
   fs.writeFileSync(out + (path ? path + "/" : "") + "index.html", pages[path]);
 }
+for (const [id, body] of Object.entries(sheets))
+  fs.writeFileSync(out + "stations/" + id + "/nevared-" + id + ".txt", body);
 fs.mkdirSync(out + "media", { recursive: true });
 for (const name of fs.readdirSync("store/media")) {
   if (

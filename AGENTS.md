@@ -1,3 +1,11 @@
+# V3 working instructions
+
+Read V3-LAUNCH.md first. V3 supersedes the static v1 source, preview and operations descriptions below. Use the v3 branch, store/ for public UI, commerce/ for the server, functions/ for Pages and pricing.json for prices. Preserve the separate local sandbox, original export and review gate. Use the protected v3 preview and simulated data only. The official review port is 4533. Local screenshots and private evidence stay outside Git. Run tools/verify.mjs and tools/audit.mjs before review. No production promotion, activation, marketing, credentials, purchases or changes to DNS without explicit scope.
+
+---
+
+# Prior project conventions
+
 # Working on NevaRed
 
 ## Start here

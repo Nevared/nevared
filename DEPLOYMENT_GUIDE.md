@@ -1,3 +1,22 @@
+# V3 deployment
+
+Use [V3-LAUNCH.md](V3-LAUNCH.md) for the current release gates, secrets, database, testing, cost and recovery steps. V3 uses Pages Functions and D1. Keep its v3 branch separate until review. Never deploy a protected preview directly onto the public hostname without configuring production first. Production still serves v1. The historical static instructions below apply to v1.
+
+For V3 staging, build with Node 24 and the frozen lockfile. Use the following on the business Mac after allowing the deployment to propagate.
+
+```sh
+node tools/verify.mjs
+node tools/audit.mjs
+REVIEW=1 node tools/remote-check.mjs https://v3.nevared.pages.dev
+REVIEW=1 QUICK=1 node tests/public-check.mjs https://v3.nevared.pages.dev
+REVIEW=1 node tools/measure.mjs https://v3.nevared.pages.dev
+```
+
+Only use WRITE_FIXTURES=1 with fictional records on the isolated preview and mail off. The main preview requires its own browser review after merging. The production host is the canonical apex. Verify domain-check.mjs and dns-check.mjs along with the production file manifest after a release.
+
+---
+# Historical v1 operations
+
 # Deployment and recovery
 
 ## Recommended setup

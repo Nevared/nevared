@@ -6,6 +6,9 @@ const files = fs
   .readdirSync("dist", { recursive: true })
   .filter((p) => !fs.statSync("dist/" + p).isDirectory());
 const expected = [
+  ...config.stations.map(
+    ({ slots }) => "stations/" + slots + "/nevared-" + slots + ".txt",
+  ),
   ...Object.keys(pages).map((k) => (k ? k + "/" : "") + "index.html"),
   ...fs.readdirSync("store/media").map((f) => "media/" + f),
   "app.js",

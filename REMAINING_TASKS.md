@@ -1,3 +1,35 @@
+# NevaRed V3 • Commercial release checklist
+
+See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). Public production remains on the previous release.
+
+## Complete
+
+- [x] Create a remote rollback tag and separate V3 preview branch, access gate and staging D1 binding.
+- [x] Implement the storefront, all seven station price pairs, reference images, spec downloads, accessories, illustrative artwork, software demo, calculator and guest sales flow.
+- [x] Implement admin, customer status, provisioning controls, Stripe and mail adapters, maintenance job source, functional tests, noindex and nonidentifying event hooks.
+- [x] Review the private product evidence and competitor sites, check mobile layouts and provide the launch and rollback runbook.
+
+## Before opening sales
+
+- [ ] Owner to accept visual treatment, contact mailbox, legal seller name and address, payment and return terms. Approve each final SKU, colors, capacities, packs, warranty scope, licenses, compatible readers, software access and fulfillment process in writing. No other models or accessories enabled by default.
+- [ ] Verify US product safety and radio documentation for actual shipping revisions. Confirm battery test summaries, packaging, markings, training, domestic and import lanes, freight quotes and returns. Complete sample testing and inspect in the US.
+- [ ] Confirm tax registrations and address-based amounts, business opportunity and earnings disclosures, draft policies, record retention and privacy obligations with qualified advisers. Assess whether software is ready for each promised service.
+- [ ] Confirm February 2027 feasibility, carrier disruptions, US receiving time, firm cutoff, capacity, dispatch windows and exception handling. Avoid treating a target month as a shipping promise.
+- [ ] Configure and test Stripe sandbox transactions and signed delivery, Zoho verified sending, authorized inbox receipt, bounces and retries. Approve any paid account or email DNS request first.
+- [ ] Provision separate production database, credentials, least privilege and MFA, supervised reconciliation schedule, failed-job alerts, encrypted exports, restore exercise, load and security review. Verify on physical mobile devices and with assistive technology.
+- [ ] Approve exact revision for production with orders closed. Separately approve any controlled transaction and subsequent activation for eligible reviewed quotes. Continue to require approval before marketing or indexing.
+
+## Later
+
+- [ ] Source accurate CAD or indexed photography for a true 360° view. Retain the real-photo gallery until then.
+- [ ] Integrate and verify reader, remote dispense, return, rental accounting, timeouts and recovery on physical equipment. Do not charge replacement fees from a simulation.
+- [ ] Decide on automated freight, tax, staff roles, multi-location software, analytics destination and Marketplace separately.
+
+---
+
+# Earlier independent hosting checklist • historical
+
+
 # Development checklist
 
 ## Preserved and tested

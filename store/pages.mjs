@@ -237,13 +237,14 @@ page(
 );
 
 const gallery = (id, name, labels) =>
-  `<div class="gallery"><button class="studio photo" aria-label="Zoom product image">${img(id + "-0", name + " · " + labels[0], true)}<span>+ Zoom</span></button><div class="thumbs">${labels.map((l, i) => `<button data-image="${id}-${i}" aria-pressed="${!i}">${img(id + "-" + i, name + " · " + l)}</button>`).join("")}</div><dialog aria-label="Zoomed product view"><button aria-label="Close zoom">Close ×</button><div>${img(id + "-0", name)}</div></dialog><small>Reference images. Screen graphics, finish and reader may vary by configuration.</small></div>`;
+  `<div class="gallery"><button class="studio photo" aria-label="Zoom product image">${img(id + "-0", name + " · " + labels[0], true)}<span>+ Zoom</span></button><div class="thumbs">${labels.map((l, i) => `<button data-image="${id}-${i}" aria-pressed="${!i}">${img(id === 8 && i === 2 ? "flagship" : id + "-" + i, name + " · " + l)}</button>`).join("")}</div><dialog aria-label="Zoomed product view"><button aria-label="Close zoom">Close ×</button><div>${img(id + "-0", name)}</div></dialog><small>Reference images. Screen graphics, finish and reader may vary by configuration.</small></div>`;
 const quantity = (id, text) =>
   `<form class="add" data-id="${id}"><label>Quantity<input type="number" min="1" max="999" required value="1" name="qty"></label><button class="btn">${text} ${arrow}</button></form>`;
 const shipping =
   "We review delivery eligibility by kit and address. Compact units may qualify for standard ground in the contiguous US. Freight, battery shipments and other destinations require individual review.";
 const support =
   'Written terms depend on the confirmed kit. Ask about parts, freight, battery and reader coverage before purchase. <a href="/warranty/">See warranty information</a>.';
+export const sheets = {};
 for (let { slots: s, preorder } of stations) {
   const [category, copy, size, power, pack] = details[s],
     name = "NevaRed " + s,
@@ -261,16 +262,32 @@ for (let { slots: s, preorder } of stations) {
       "5 V / 2 A max. Confirm per-port performance with the selected pack.",
     ],
   ];
+  sheets[s] = [
+    "NEVARED   /   " + name + "   /   Reference specifications",
+    category,
+    "",
+    copy,
+    "",
+    ...specs.map(([k, v]) => k + "   •   " + v),
+    "",
+    pack || "Pack count and capacity depend on the confirmed kit.",
+    "Reader, connectors, power supply, service and warranty are confirmed in writing per configuration.",
+    "Verify local connectivity, clearance and power before installation. Operator software is in development.",
+    "",
+    "Reference only. Request a written configuration and freight review before ordering.",
+    "https://nevared.com/stations/" + s + "/",
+    contact.email + "   •   " + contact.phone,
+  ].join("\r\n");
   page(
     "stations/" + s,
     name + " · " + s + "-slot power bank station",
     copy,
-    block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p>${copy}</p><div class="price">${money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
+    block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p>${copy}</p><div class="price">${money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
 ${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? batch + " target batch. Review shipping and availability before payment." : "Select a quantity for a configuration and freight review."}</p>
 ${faq([
   [
     "Technical specifications",
-    `<p>Reference configuration. Final specifications appear on your quote.</p>${specs.map(([k, v]) => `<div class="line"><b>${k}</b><span>${v}</span></div>`).join("")}`,
+    `<p>Reference configuration. Final specifications appear on your quote.</p><a href="/stations/${s}/nevared-${s}.txt" download>Download reference specifications (TXT) ↓</a>${specs.map(([k, v]) => `<div class="line"><b>${k}</b><span>${v}</span></div>`).join("")}`,
   ],
   [
     "Package and accessories",

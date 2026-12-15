@@ -209,7 +209,9 @@ export async function engine(env, origin, provider = gateway(env)) {
     check(["contact", "bulk", "support", "order"].includes(o.kind));
     if (o.kind === "order") {
       check(
-        data.agree === true && Object.hasOwn(c.batches, data.batch),
+        data.agree === true &&
+          data.terms === policies &&
+          Object.hasOwn(c.batches, data.batch),
         "Check your batch and accept the terms.",
       );
       o.batch = data.batch;
@@ -355,7 +357,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     if (f.action === "pause") {
       c.mode = "closed";
       await commit(saveSettings(c));
-      return;
+      return sweep(true);
     }
     check(c.version === f.version, "Refresh settings first.", 409);
     if (f.action === "mode") {
@@ -426,7 +428,9 @@ export async function engine(env, origin, provider = gateway(env)) {
       o.shipping = integer(f.shipping);
       o.tax = integer(f.tax);
       check(
-        o.shipping > 0 || config.shipping.freeApproved || !live,
+        o.shipping > 0 ||
+          (config.shipping.freeApproved && o.suggested === 0) ||
+          !live,
         "Free shipping requires approval.",
       );
       o.reply = txt(f.reply, 1500);
@@ -570,8 +574,22 @@ export async function engine(env, origin, provider = gateway(env)) {
       o.status = "cancelled";
       return save(o, "Request cancelled");
     }
-    if (o.status === "pending")
-      return settle(o, await provider.expire(o.session));
+    if (o.status === "pending") {
+      let latest;
+      try {
+        latest = await provider.expire(o.session);
+      } catch (error) {
+        latest = await provider.session(o.session);
+        if (latest.status === "open") throw error;
+      }
+      await settle(o, latest);
+      if (latest.payment_status === "paid")
+        throw new Input(
+          "Payment completed before cancellation. Refresh to request a refund.",
+          409,
+        );
+      return;
+    }
     if (["paid", "delay"].includes(o.status)) {
       o.status = "refunding";
       return sync(await save(o, "Cancelled · Refund requested"));
@@ -688,10 +706,12 @@ export async function engine(env, origin, provider = gateway(env)) {
       }
     }
   }
-  async function sweep() {
+  async function sweep(pausing = false) {
     const rows = (
       await sql(
-        "SELECT data,version FROM records WHERE json_extract(data,'$.status') IN ('creating','pending','refunding','delay','paid') ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 6",
+        pausing
+          ? "SELECT data,version FROM records WHERE json_extract(data,'$.status')='pending' ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 6"
+          : "SELECT data,version FROM records WHERE json_extract(data,'$.status') IN ('creating','pending','refunding','delay','paid') ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 6",
       ).all()
     ).results;
     const errors = [];
@@ -709,7 +729,7 @@ export async function engine(env, origin, provider = gateway(env)) {
         o.version,
       ).run();
     }
-    if (env.MAIL_KEY) await flush();
+    if (env.MAIL_KEY && !pausing) await flush();
     return { errors };
   }
   async function list(cursor = Number.MAX_SAFE_INTEGER) {

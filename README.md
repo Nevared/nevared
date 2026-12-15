@@ -1,3 +1,12 @@
+# NevaRed V3
+
+[Protected V3](https://v3.nevared.pages.dev/) · [Public site](https://nevared.com/) · [Owner guide](V3-LAUNCH.md) · [Progress](PROGRESS.md) · [Approvals](REMAINING_TASKS.md)
+
+Double-click Preview NevaRed.command on the Mac or use Node 24, pnpm install --frozen-lockfile --ignore-scripts, node export-public.mjs and node tools/serve.mjs. Visit http://127.0.0.1:4533/ on that computer. Run node tools/verify.mjs with Chrome installed. The current source lives in store/, commerce/ and functions/. The examples below describe the earlier release.
+
+---
+# Historical v1 instructions
+
 # NevaRed website development
 
 Double-click **Preview NevaRed.command** in Finder. Leave the Terminal window open while reviewing. Open [the local preview](http://127.0.0.1:4519/) on this Mac. If another preview is already running, refresh after rebuilding. The launcher serves only the public output. It does not publish anything.

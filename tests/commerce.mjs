@@ -218,6 +218,7 @@ test("invalid guest inputs, consent, quote revisions, paused checkout and previe
     { email: "x" },
     { batch: "bad" },
     { agree: false },
+    { terms: "old" },
     { zip: "12" },
   ])
     await assert.rejects(a.request({ ...order, ...invalid }));
@@ -234,6 +235,7 @@ test("pending processor reconciliation on pause and durable mail retries", async
   const x = await quote();
   await a.checkout(x.key, x.version, true);
   await setup({ action: "pause" });
+  assert.equal((await a.status(x.key)).status, "expired");
   await a.sweep();
   assert.equal((await a.status(x.key)).status, "expired");
   await a.flush();
@@ -308,4 +310,118 @@ test("calculator shows only elected costs, handles zero rentals and no payback",
   assert.equal(estimate(prices, base).net, 486);
   assert.equal(estimate(prices, { ...base, daily: 0 }).payback, null);
   assert.equal(estimate(prices, { ...base, venue: 10 }).net, 426);
+});
+import { transition } from "../commerce/rental.js";
+import { gateway } from "../commerce/providers.js";
+test("future rental consent, unlock, agreed ceiling, returns, expiry and collection failures", () => {
+  const event = (kind, at, extra = {}) => ({
+    kind,
+    at,
+    rental: "sample",
+    ...extra,
+  });
+  const consent = event("consent", 1, {
+    version: "fixture",
+    accepted: true,
+    station: 1,
+    pack: "A",
+    deadline: 100,
+    maxRent: 1500,
+    replacement: 2000,
+  });
+  assert.throws(() => transition(null, { ...consent, accepted: false }));
+  const start = transition(null, consent);
+  const auth = event("authorize", 2, {
+    expires: 105,
+    limit: 2000,
+    intent: "sample-intent",
+  });
+  assert.throws(() => transition(start, { ...auth, expires: 99 }));
+  const ok = transition(start, auth);
+  assert.equal(
+    transition(ok, event("unlock_failed", 3)).status,
+    "release_hold",
+  );
+  const active = transition(
+    ok,
+    event("dispense", 3, { station: 1, pack: "A" }),
+  );
+  const ret = event("return", 45, { eligible: true, amount: 700, pack: "A" });
+  assert.throws(() => transition(active, { ...ret, pack: "B" }));
+  const due = transition(active, ret);
+  const collect = event("capture", 51, { intent: auth.intent, amount: 700 });
+  assert.throws(() => transition(due, { ...collect, amount: 701 }));
+  const pending = transition(due, collect);
+  assert.equal(
+    transition(pending, { ...collect, kind: "settled" }).status,
+    "paid",
+  );
+  assert.equal(
+    transition(pending, event("failed", 55)).status,
+    "review_failed",
+  );
+  assert.throws(() => transition(pending, collect));
+  const missing = event("non_return", 101, { confirmedMissing: true });
+  assert.equal(transition(active, missing).amount, 2000);
+  assert.equal(
+    transition(active, { ...missing, at: 106 }).status,
+    "review_expired",
+  );
+  assert.throws(() => transition(active, { ...missing, at: 99 }));
+});
+test("payment gateway blocks mismatched secrets and mail to unapproved test recipients before fetch", async () => {
+  for (const live of [false, true]) {
+    const g = gateway({
+      STAGE: live ? "production" : "test",
+      STRIPE_KEY: live ? "sk_test_fixture" : "sk_live_fixture",
+    });
+    await assert.rejects(g.session("cs_sample"), /Wrong processor/);
+  }
+  await assert.rejects(
+    gateway({ MAIL_KEY: "fixture", MAIL_FROM: "from@example.invalid" }).mail({
+      recipient: order.email,
+    }),
+    /disabled/,
+  );
+});
+test("complete in-flight payment wins expiry race and stays recorded through pause", async () => {
+  const { a, quote, setup, sessions, provider } = await fixture();
+  const x = await quote();
+  await a.checkout(x.key, x.version, true);
+  const s = sessions["cs_test_" + x.id];
+  provider.expire = () => {
+    Object.assign(s, {
+      status: "complete",
+      payment_status: "paid",
+      payment_intent: "pi_race",
+    });
+    throw Error("already paid");
+  };
+  const result = await setup({ action: "pause" });
+  assert.deepEqual(result.errors, [x.id]);
+  assert.equal((await a.status(x.key)).status, "paid");
+  assert.equal((await a.settings()).mode, "closed");
+});
+test("manager replies, dispatch, history and cancellation after shipping", async () => {
+  const { a, quote, pay, env } = await fixture();
+  const x = await quote();
+  await pay(x);
+  const op = async (action, values) =>
+    a.admin({
+      action,
+      id: x.id,
+      version: (await a.status(x.key)).version,
+      ...values,
+    });
+  await op("reply", { reply: "Confirmed" });
+  assert.equal((await a.status(x.key)).reply, "Confirmed");
+  await assert.rejects(op("ship", { tracking: "QA" }));
+  env.DB.prepare(
+    "UPDATE records SET data=json_set(data,'$.start',?) WHERE id=?",
+  )
+    .bind(day(0), x.id)
+    .run();
+  await op("ship", { tracking: "QA" });
+  assert.equal((await a.status(x.key)).tracking, "QA");
+  await assert.rejects(op("cancel", {}));
 });
