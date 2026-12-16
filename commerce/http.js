@@ -33,6 +33,14 @@ export async function handle(
   const webhook = path === "/api/webhook",
     cron = path === "/api/maintenance";
   try {
+    // The HTTPS/www redirect excludes ACME. Keep its asset route reachable.
+    if (
+      env.STAGE === "production" &&
+      ["nevared.com", "www.nevared.com"].includes(url.hostname) &&
+      ["GET", "HEAD"].includes(req.method) &&
+      /^\/\.well-known\/acme-challenge\/[a-zA-Z0-9_-]+$/.test(path)
+    )
+      return next();
     if (!local && !production) {
       if (env.STAGE === "production")
         return json({ error: "Unavailable" }, 403);

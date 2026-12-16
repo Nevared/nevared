@@ -449,3 +449,24 @@ test("production in manual mode supports replies with no queued messages or paym
   );
   env.DB.close();
 });
+test("public certificate challenge bypass is limited to recognized domains and token paths", async () => {
+  const request = (base, path = "/.well-known/acme-challenge/nevared-check") =>
+    handle(
+      new Request(base + path),
+      { STAGE: "production" },
+      () => new Response("asset", { status: 404 }),
+    );
+  for (const base of [
+    "http://nevared.com",
+    "http://www.nevared.com",
+    "https://www.nevared.com",
+  ]) {
+    assert.equal((await request(base)).status, 404);
+    assert.equal((await request(base, "/manage/")).status, 403);
+    assert.equal(
+      (await request(base, "/.well-known/acme-challenge/x/y")).status,
+      403,
+    );
+  }
+  assert.equal((await request("https://nevared.pages.dev")).status, 403);
+});

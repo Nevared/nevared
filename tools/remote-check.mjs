@@ -25,6 +25,35 @@ if (
   assert.equal(r.status, 303);
   headers.cookie = r.headers.get("set-cookie").split(";")[0];
 }
+// On the custom domain Cloudflare rewrites mailto markup at the edge.
+// Validate both decoded strings against the build and allow exactly its mail script.
+function authoredBytes(file, body) {
+  if (host.hostname !== "nevared.com" || !file.endsWith(".html")) return body;
+  const decode = (hex) => {
+    const data = Buffer.from(hex, "hex");
+    assert.equal(data.length * 2, hex.length);
+    return Buffer.from(data.subarray(1).map((n) => n ^ data[0])).toString();
+  };
+  let links = 0;
+  let html = body
+    .toString()
+    .replace(
+      /<a href="\/cdn-cgi\/l\/email-protection#([0-9a-f]+)"><span class="__cf_email__" data-cfemail="([0-9a-f]+)">\[email&#160;protected\]<\/span><\/a>/g,
+      (_, href, label) => {
+        links++;
+        assert.equal(decode(href), decode(label));
+        return `<a href="mailto:${decode(href)}">${decode(label)}</a>`;
+      },
+    );
+  if (links) {
+    const script =
+      /<script data-cfasync="false" src="\/cdn-cgi\/scripts\/[a-f0-9]+\/cloudflare-static\/email-decode\.min\.js"><\/script>/;
+    assert.match(html, script);
+    html = html.replace(script, "");
+  }
+  return Buffer.from(html);
+}
+
 const files = readdirSync("dist", { recursive: true }).filter(
   (p) => statSync("dist/" + p).isFile() && !p.startsWith("_"),
 );
@@ -43,7 +72,7 @@ for (const file of files) {
     route + " " + r.status,
   );
   assert.equal(
-    sha(body),
+    sha(authoredBytes(file, body)),
     sha(readFileSync("dist/" + file)),
     route + " content mismatch",
   );
