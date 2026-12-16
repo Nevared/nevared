@@ -1,8 +1,12 @@
 # NevaRed V3 • Owner’s launch guide
 
-**Review only, December 15, 2026.** [Cloudflare preview](https://v3.nevared.pages.dev/) · [Private source](https://github.com/Nevared/nevared/tree/v3) · [Existing public site](https://nevared.com/)
+**Public manual quotes only since December 15, 2026.** [Cloudflare preview](https://v3.nevared.pages.dev/) · [Private source](https://github.com/Nevared/nevared/tree/v3) · [Existing public site](https://nevared.com/)
 
-## Review on the Mac or phone
+## Current public operation
+
+Use [the public manager](https://nevared.com/manage/) and the private production-manager.txt file in .local/v3/ on the business Mac. Check Requests and use Customer update to post replies. The buyer needs their tracking key. There are no automatic emails or payments. Production D1 is already bound separately as nevared-v3-production. The configuration and activation steps below are for future authorized changes or recovery.
+
+## Review staging on the Mac or phone
 
 Open `.local/v3/Open NevaRed V3.html` in a browser on the business Mac. For a phone, open the Cloudflare preview in Safari or Chrome and paste the contents of `.local/v3/review.txt` privately. Access lasts eight hours. Anyone with that file can enter staging. Never share the shortcut, manager key or review files publicly. Test with fictional names, addresses and example.invalid emails only. Order tracking uses a separate per-request key. Save it and clear the session on shared devices.
 

@@ -1,6 +1,6 @@
 # V3 deployment
 
-Use [V3-LAUNCH.md](V3-LAUNCH.md) for the current release gates, secrets, database, testing, cost and recovery steps. V3 uses Pages Functions and D1. Keep its v3 branch separate until review. Never deploy a protected preview directly onto the public hostname without configuring production first. Production still serves v1. The historical static instructions below apply to v1.
+Use [V3-LAUNCH.md](V3-LAUNCH.md) for the current release gates, secrets, database, testing, cost and recovery steps. V3 uses Pages Functions and D1. Keep its v3 branch separate until review. Never deploy a protected preview directly onto the public hostname without configuring production first. Production serves V3 in manual quote mode at 9a2c719. The historical static instructions below apply to v1.
 
 For V3 staging, build with Node 24 and the frozen lockfile. Use the following on the business Mac after allowing the deployment to propagate.
 

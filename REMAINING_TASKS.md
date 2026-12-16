@@ -1,6 +1,6 @@
 # NevaRed V3 • Commercial release checklist
 
-See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). Public production remains on the previous release.
+See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). V3 is live for manual quotes. Payments and automated mail remain off.
 
 ## Complete
 
@@ -16,8 +16,9 @@ See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). Public product
 - [ ] Confirm tax registrations and address-based amounts, business opportunity and earnings disclosures, draft policies, record retention and privacy obligations with qualified advisers. Assess whether software is ready for each promised service.
 - [ ] Confirm February 2027 feasibility, carrier disruptions, US receiving time, firm cutoff, capacity, dispatch windows and exception handling. Avoid treating a target month as a shipping promise.
 - [ ] Configure and test Stripe sandbox transactions and signed delivery, Zoho verified sending, authorized inbox receipt, bounces and retries. Approve any paid account or email DNS request first.
-- [ ] Provision separate production database, credentials, least privilege and MFA, supervised reconciliation schedule, failed-job alerts, encrypted exports, restore exercise, load and security review. Verify on physical mobile devices and with assistive technology.
-- [ ] Approve exact revision for production with orders closed. Separately approve any controlled transaction and subsequent activation for eligible reviewed quotes. Continue to require approval before marketing or indexing.
+- [ ] Review the dedicated production database and credentials, least privilege and MFA, supervised reconciliation schedule, failed-job alerts, encrypted exports, restore exercise, load and security review. Verify on physical mobile devices and with assistive technology.
+- [x] Release V3 in manual quote mode and verify production tracking with payments closed.
+- [ ] Separately approve any controlled transaction and subsequent activation for eligible reviewed quotes. Continue to require approval before marketing or indexing.
 
 ## Later
 

@@ -2,7 +2,15 @@
 
 [Protected storefront](https://v3.nevared.pages.dev/) · [Launch and recovery](V3-LAUNCH.md) · [Approval checklist](REMAINING_TASKS.md)
 
-## Delivered in staging
+## Public quote release • December 15, 2026
+
+[NevaRed V3](https://nevared.com/) is live for manual quotes at commit 9a2c719. Public payments, automatic mail, marketing and indexing remain disabled. Requests go to a dedicated production database. Check [Manager → Requests](https://nevared.com/manage/) regularly and use Customer update to post replies. Buyers use Order tracking with their private key. Formal batch quotes still require confirmed dates. Never enable a batch or paid sales without approval.
+
+The production manager key is kept on the owner's Mac in the ignored .local/v3/production-manager.txt file. The staging key is separate. The cancelled NevaRed Launch QA record verifies intake, a manual reply, tracking and cancellation. No mail was queued or payment taken.
+
+20 tests passed. Verified all 88 served files including expected Cloudflare email markup, mobile contact links and quote forms, noindex headers, production manager authentication, protected previews, redirects, challenge path handling, DNSSEC and the protected DNS baseline. The tag pre-v3-live still identifies the prior site.
+
+## Earlier staging work
 
 - Preserved the independent website, original export, pricing.json, local order prototype, Git history, production branch, DNS and mail configuration. Remote tag pre-v3-live points to production 124f94d.
 - Rebuilt the black and green storefront with responsive typography, photo galleries, touch and keyboard navigation, zoom, accessible menus, reduced motion, product transitions, and four labeled concept illustrations. Marketplace stays out of primary navigation. The legacy planner remains available.
