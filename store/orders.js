@@ -11,6 +11,18 @@ export async function start({
   cart,
   save,
 }) {
+  async function openPayment(request) {
+    const r = await request;
+    const url = new URL(r.url);
+    if (
+      url.origin === "https://checkout.stripe.com" ||
+      (location.hostname === "127.0.0.1" &&
+        url.origin === location.origin &&
+        url.pathname.startsWith("/practice/pay/"))
+    ) {
+      location.assign(url.href);
+    } else throw Error("Unexpected payment destination.");
+  }
   const form = $("#message,#order"),
     track = $("#track");
   const money = (n) => dollars(n / 100);
@@ -48,9 +60,11 @@ export async function start({
         );
         $("#mode").innerHTML =
           '<p class="note">' +
-          (c.mode === "open"
-            ? "Pay by card after approval."
-            : "Quote requests only. No payment is due.") +
+          (c.mode === "test"
+            ? "Test orders only. Use the sandbox after quote approval."
+            : c.mode === "open"
+              ? "Pay by card after approval."
+              : "Quote requests only. No payment is due.") +
           "</p>";
       }
       button.disabled = false;
@@ -63,13 +77,27 @@ export async function start({
       msg.textContent = "Submitting…";
       try {
         const data = Object.fromEntries(new FormData(form));
-        const res = await api("request", {
+        const payload = {
           ...data,
           kind: order ? "order" : location.pathname.split("/")[1],
           cart: order ? cart : {},
           agree: data.agree === "on",
           terms: policies,
-        });
+        };
+        // Reuse a nonce only for identical retries, even after a lost response.
+        const hex = (bytes) =>
+          Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(JSON.stringify(payload)),
+        );
+        const pending = "pending-" + hex(new Uint8Array(digest));
+        const nonce =
+          sessionStorage.getItem(pending) ||
+          hex(crypto.getRandomValues(new Uint8Array(24)));
+        sessionStorage.setItem(pending, nonce);
+        const res = await api("request", { ...payload, nonce });
+        sessionStorage.removeItem(pending);
         if (order) {
           stat("quote_request");
           for (const id in cart) delete cart[id];
@@ -112,7 +140,11 @@ export async function start({
       const line = (k, v) =>
         `<div class="line row"><span>${escape(k)}</span><b>${escape(v)}</b></div>`;
       area.innerHTML = `<article class="panel record"><small>${o.staging ? "STAGING · " : ""}${escape(o.id)}</small><h2>${labels[o.status]}</h2>
- <p>Save this private key to see our replies at Order tracking. Anyone with the key can manage the request.</p><small>${escape(key)}</small><button class="plain" id="copyKey">Copy tracking key</button>
+ <div class="private-key"><p>Save this private key to see our replies at Order tracking. Anyone with the key can manage the request.</p><small>${escape(key)}</small><button class="plain" id="copyKey">Copy tracking key</button></div>
+ ${o.quoteTerms ? `<p><b>Approved configuration</b><br>${escape(o.quoteTerms)}</p>` : ""}
+ ${o.originalEnd && o.originalEnd !== o.end ? line("Original dispatch deadline", o.originalEnd) : ""}
+ ${o.resume ? '<button id="resume" class="btn">Resume checkout</button>' : ""}
+ ${["paid", "delay", "shipped", "refunding", "refunded", "refund_review"].includes(o.status) ? '<button id="print" class="plain">Print order record</button>' : ""}
  ${o.lines.map((l) => line(l.qty + " × " + l.name, l.price !== null ? money(l.price * l.qty) : "By quote")).join("")}
  ${o.batch ? line("Batch", o.batch) : ""}${o.start ? line("Dispatch", o.start + " to " + o.end) : ""}
  ${o.total != null ? line("Shipping", money(o.shipping)) + line("Tax", money(o.tax)) + line("Total", money(o.total)) : ""}
@@ -125,6 +157,19 @@ export async function start({
         stat("purchase");
         sessionStorage.setItem("paid-" + o.id, "1");
       }
+      if ($("#print")) $("#print").onclick = () => window.print();
+      if ($("#resume"))
+        $("#resume").onclick = async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            await openPayment(
+              api("customer", { key, version: o.version, action: "resume" }),
+            );
+          } catch (error) {
+            notice(error.message);
+            await view();
+          }
+        };
       $("#refresh").onclick = () => view();
       $("#forget").onclick = () => {
         sessionStorage.removeItem("order-key");
@@ -153,13 +198,13 @@ export async function start({
         $("#pay").onclick = async (e) => {
           e.target.disabled = true;
           try {
-            const r = await api("checkout", {
-              key,
-              version: o.version,
-              agree: $("#agree").checked,
-            });
-            if (new URL(r.url).origin === "https://checkout.stripe.com")
-              location.assign(r.url);
+            await openPayment(
+              api("checkout", {
+                key,
+                version: o.version,
+                agree: $("#agree").checked,
+              }),
+            );
           } catch (err) {
             notice(err.message);
             await view();

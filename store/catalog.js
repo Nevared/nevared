@@ -67,22 +67,20 @@ export const dollars = (n) =>
   }).format(n);
 export const estimate = (
   config,
-  { model, count, daily, charge, days, percent, fixed, venue },
+  { model, count, daily, charge, days, percent, fixed },
 ) => {
   const rentals = count * daily * days,
     unit = Math.round(charge * 100);
   const gross = unit * rentals,
     software = Math.round((gross * config.softwarePercent) / 100),
     processing =
-      rentals * Math.round((unit * percent) / 100 + fixed * 100 + 1e-8),
-    commission = Math.round((gross * venue) / 100);
+      rentals * Math.round((unit * percent) / 100 + fixed * 100 + 1e-8);
   const cost = config.stations.find((p) => p.slots === model).preorder * count;
-  const net = (gross - software - processing - commission) / 100;
+  const net = (gross - software - processing) / 100;
   return {
     gross: gross / 100,
     software: software / 100,
     processing: processing / 100,
-    commission: commission / 100,
     net,
     daily: net / days,
     annual: net * 12,

@@ -130,9 +130,10 @@ try {
   await fill("daily", "10");
   await fill("count", "2");
   await click("#estimate summary");
-  await fill("venue", "10");
+  assert.equal(await p.locator('[name="venue"]').count(), 0);
+  await fill("days", "25");
   await p.locator("body[data-ready]").waitFor();
-  assert.equal(await val("#monthly"), "$2,130");
+  assert.equal(await val("#monthly"), "$2,025");
   await click("#choose");
   await p.waitForURL("**/cart/");
   await p.locator(".sum").waitFor();

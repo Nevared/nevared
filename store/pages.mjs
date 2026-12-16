@@ -96,7 +96,7 @@ const field = (key, label, value, min, max, step = 1, slider = false) =>
 const fee = `The software and service fee is ${config.softwarePercent}% of gross rental revenue. It supports platform access, updates, station management, ongoing development and technical support. Payment processing is separate.`;
 const calc = `<div class="split panel calc" id="calculator"><form id="estimate"><label>Station model<select name="model">${choices}</select></label>
 ${field("count", "Stations", 1, 1, 100, 1, true)}${field("daily", "Daily rentals per station", 4, 0, 100, 1, true)}${field("charge", "Average charge ($)", 5, 0, 50, 0.01, true)}
-<details><summary>Advanced assumptions</summary>${field("days", "Operating days per month", 30, 1, 31)}${field("percent", "Processing (%)", config.processingPercent, 0, 100, 0.01)}${field("fixed", "Per rental ($)", config.processingCents / 100, 0, 10, 0.01)}${field("venue", "Venue commission (%)", 0, 0, 100, 0.01)}</details></form>
+<details><summary>Advanced assumptions</summary>${field("days", "Operating days per month", 30, 1, 31)}${field("percent", "Processing (%)", config.processingPercent, 0, 100, 0.01)}${field("fixed", "Per rental ($)", config.processingCents / 100, 0, 10, 0.01)}</details></form>
 <div class="numbers"><small>Monthly revenue after fees</small><output id="monthly" aria-live="polite"></output><div class="subnums">${[
   ["daily", "Daily"],
   ["annual", "Annualized"],
@@ -108,13 +108,12 @@ ${field("count", "Stations", 1, 1, 100, 1, true)}${field("daily", "Daily rentals
   ["gross", "Monthly gross"],
   ["software", "Software · 10%"],
   ["processing", "Processing"],
-  ["commission", "Venue commission"],
 ]
   .map(([k, l]) => `<div class="line">${l}<span id="n-${k}"></span></div>`)
   .join(
     "",
   )}</div><button class="btn" id="choose">Add to cart ${arrow}</button></div></div>
-<p class="note">Illustrative scenario only. Daily means per operating day. Annualized revenue uses 12 identical months. Payback divides hardware cost by monthly revenue after the fees shown. Excludes tax, freight, installation, connectivity, lost batteries, downtime and other costs. No non-return income assumed. Actual demand and processing rates vary.</p>`;
+<p class="note">Illustrative scenario only. Daily means per operating day. Annualized revenue uses 12 identical months. Payback divides hardware cost by monthly revenue after the fees shown. Excludes venue commissions, tax, freight, installation, connectivity, lost batteries, downtime and other costs. No non-return income assumed. Actual demand and processing rates vary.</p>`;
 const questions = [
   [
     "What do I own?",
@@ -344,7 +343,7 @@ page(
 page(
   "calculator",
   "Rental revenue calculator",
-  "Calculate illustrative rental revenue after payment, service and venue fees.",
+  "Calculate illustrative rental revenue after payment processing and the software fee.",
   block(head("Calculator", "Estimate your rental revenue.") + calc),
 );
 page(

@@ -6,7 +6,8 @@
     "build": "node export-public.mjs",
     "preview": "node tools/serve.mjs",
     "sandbox": "node server.mjs",
-    "test": "node --test test.mjs && node tools/check.mjs",
+    "test": "node tools/verify.mjs --build-only",
+    "practice": "node export-public.mjs && node tools/practice.mjs",
     "verify": "node tools/verify.mjs"
   },
   "engines": {

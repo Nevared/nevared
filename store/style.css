@@ -1333,3 +1333,33 @@ dialog img {
 .demo h2 {
   font-size: 2rem;
 }
+@media print {
+  body:has(#record article) {
+    color: #111;
+    background: white;
+  }
+  body:has(#record article)
+    :is(
+      header,
+      footer,
+      nav,
+      .private-key,
+      button,
+      .actions,
+      .skip,
+      #toast,
+      #track
+    ) {
+    display: none !important;
+  }
+  #record article,
+  #record article * {
+    background: none;
+    color: #111;
+    box-shadow: none;
+  }
+  #record article {
+    border: 1px solid #ccc;
+    padding: 18px;
+  }
+}
