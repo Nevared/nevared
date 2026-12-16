@@ -686,6 +686,9 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   await g.create(o);
   await g.refund(o);
   await g.mail({ recipient: order.email, subject: "Demo", body: "Received" });
+  assert.equal(calls[0].headers["Stripe-Version"], "2026-11-18.endive");
+  assert.equal(calls[0].body.get("allowed_payment_method_types[0]"), "card");
+  assert.equal(calls[0].body.has("payment_method_types[0]"), false);
   assert.equal(calls[0].body.get("line_items[0][quantity]"), "2");
   assert.equal(
     calls[0].body.get("line_items[2][price_data][unit_amount]"),

@@ -55,6 +55,7 @@ export function gateway(env, send = fetch) {
         signal: AbortSignal.timeout(12000),
         headers: {
           Authorization: "Bearer " + env.STRIPE_KEY,
+          "Stripe-Version": "2026-11-18.endive",
           ...(fields
             ? { "Content-Type": "application/x-www-form-urlencoded" }
             : {}),
@@ -93,7 +94,7 @@ export function gateway(env, send = fetch) {
         "success_url",
         "cancel_url",
         "mode",
-        "payment_method_types",
+        "allowed_payment_method_types",
         "line_items",
         "currency",
       ].find((v) => v === error?.param);
@@ -109,7 +110,7 @@ export function gateway(env, send = fetch) {
       const redirect = o.origin + "/tracking/";
       const f = {
         mode: "payment",
-        "payment_method_types[0]": "card",
+        "allowed_payment_method_types[0]": "card",
         client_reference_id: o.id,
         "metadata[order]": o.id,
         "payment_intent_data[metadata][order]": o.id,
