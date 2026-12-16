@@ -1,5 +1,7 @@
 # Equipment sales • Phase 1 review
 
+[Stripe account setup and hosted checkout evidence](STRIPE-SETUP.md)
+
 **December 15, 2026.** The [public store](https://nevared.com/) accepts manual inquiries. The new build is on [protected V3](https://v3.nevared.pages.dev/). No public deployment, live transaction, outbound test email or new paid service was performed in this phase.
 
 ## Try a payment without a Stripe account
