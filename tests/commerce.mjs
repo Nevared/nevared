@@ -636,6 +636,27 @@ test("message claim excludes parallel sends and exhausted retries need an explic
   await a.flush();
   assert.equal(deliveries, 2);
 });
+test("processor diagnostics exclude arbitrary messages, codes and parameters", async () => {
+  const g = gateway({ STRIPE_KEY: "sk_test_example" }, async () =>
+    Response.json(
+      {
+        error: {
+          message: "private value",
+          param: "private parameter",
+          code: "private code",
+          type: "invalid_request_error",
+        },
+      },
+      { status: 400 },
+    ),
+  );
+  await assert.rejects(
+    g.session("cs_test_example"),
+    (e) =>
+      e.diagnostic === "Stripe 400 · invalid_request_error" &&
+      !e.message.includes("private"),
+  );
+});
 test("provider encodes USD totals, metadata, exact redirects, refund keys and sandbox mail scope", async () => {
   const calls = [];
   const g = gateway(
@@ -674,6 +695,10 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   assert.equal(
     calls[0].body.get("success_url"),
     home + "/tracking/?result=return",
+  );
+  assert.equal(
+    calls[0].headers["Content-Type"],
+    "application/x-www-form-urlencoded",
   );
   assert.equal(calls[0].headers["Idempotency-Key"], "checkout-NR-TEST");
   assert.equal(calls[1].headers["Idempotency-Key"], "refund-NR-TEST");

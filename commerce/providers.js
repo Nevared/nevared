@@ -32,22 +32,74 @@ export async function verify(raw, signature, secret) {
       return true;
   return false;
 }
+// Only allow fixed diagnostics through the protected preview manager. Never
+// return Stripe response bodies, request headers or customer details.
+export class ProcessorError extends Error {
+  constructor(status, category) {
+    super("Payment service unavailable");
+    this.diagnostic = "Stripe " + status + " · " + category;
+  }
+}
 export function gateway(env, send = fetch) {
   const live = env.STAGE === "production";
   async function request(path, fields, key) {
     if (!(env.STRIPE_KEY || "").startsWith(live ? "sk_live_" : "sk_test_"))
       throw Error("Wrong processor environment");
-    const r = await send("https://api.stripe.com/v1/" + path, {
-      redirect: "error",
-      method: fields ? "POST" : "GET",
-      signal: AbortSignal.timeout(12000),
-      headers: {
-        Authorization: "Bearer " + env.STRIPE_KEY,
-        ...(key ? { "Idempotency-Key": key } : {}),
-      },
-      body: fields ? new URLSearchParams(fields) : undefined,
-    });
-    if (!r.ok) throw Error("Payment service unavailable");
+    let r;
+    try {
+      r = await send("https://api.stripe.com/v1/" + path, {
+        redirect: "error",
+        method: fields ? "POST" : "GET",
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          Authorization: "Bearer " + env.STRIPE_KEY,
+          ...(fields
+            ? { "Content-Type": "application/x-www-form-urlencoded" }
+            : {}),
+          ...(key ? { "Idempotency-Key": key } : {}),
+        },
+        body: fields ? new URLSearchParams(fields) : undefined,
+      });
+    } catch (e) {
+      throw new ProcessorError(
+        "network",
+        e.name === "TimeoutError" ? "timeout" : "request failed",
+      );
+    }
+    if (!r.ok) {
+      const { error } = (await r.json().catch(() => ({}))) || {};
+      const categories = [
+        "api_key_expired",
+        "account_invalid",
+        "parameter_missing",
+        "parameter_unknown",
+        "email_invalid",
+        "resource_missing",
+        "invalid_request_error",
+        "authentication_error",
+        "idempotency_error",
+        "api_error",
+        "permission_error",
+        "rate_limit_error",
+      ];
+      const category =
+        [error?.code, error?.type].find((v) => categories.includes(v)) ||
+        "rejected";
+      const param = [
+        "customer_email",
+        "expires_at",
+        "success_url",
+        "cancel_url",
+        "mode",
+        "payment_method_types",
+        "line_items",
+        "currency",
+      ].find((v) => v === error?.param);
+      throw new ProcessorError(
+        r.status,
+        category + (param ? " · " + param : ""),
+      );
+    }
     return r.json();
   }
   return {

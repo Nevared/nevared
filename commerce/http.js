@@ -1,5 +1,5 @@
 import { engine, Input } from "./engine.js";
-import { hash } from "./providers.js";
+import { hash, ProcessorError } from "./providers.js";
 import staging from "./staging.js";
 const json = (data, status = 200) =>
   Response.json(data, {
@@ -186,6 +186,8 @@ export async function handle(
     if (e instanceof SyntaxError)
       return json({ error: "Invalid format." }, 400);
     if (e instanceof Input) return json({ error: e.message }, e.status);
+    if (e instanceof ProcessorError && !production && path === "/api/manage")
+      return json({ error: e.diagnostic }, 502);
     if (local) console.error(e);
     return json(
       {
