@@ -425,3 +425,27 @@ test("manager replies, dispatch, history and cancellation after shipping", async
   assert.equal((await a.status(x.key)).tracking, "QA");
   await assert.rejects(op("cancel", {}));
 });
+test("production in manual mode supports replies with no queued messages or payment", async () => {
+  const env = { STAGE: "production", DB: localDb() };
+  const a = await engine(env, "https://nevared.com");
+  const x = await a.request(order);
+  await a.admin({
+    id: x.id,
+    action: "reply",
+    version: 1,
+    reply: "Equipment review in progress",
+  });
+  const current = await a.status(x.key);
+  assert.equal(current.reply, "Equipment review in progress");
+  assert.equal(current.pay, false);
+  assert.equal((await a.list()).outbox.waiting, 0);
+  await assert.rejects(a.checkout(x.key, current.version, true));
+  await assert.rejects(
+    a.admin({
+      action: "mode",
+      mode: "open",
+      version: (await a.settings()).version,
+    }),
+  );
+  env.DB.close();
+});

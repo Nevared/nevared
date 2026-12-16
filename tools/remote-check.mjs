@@ -11,7 +11,9 @@ assert(
 const headers = {};
 if (
   process.env.REVIEW === "1" &&
-  host.origin === "https://v3.nevared.pages.dev"
+  ["https://v3.nevared.pages.dev", "https://main.nevared.pages.dev"].includes(
+    host.origin,
+  )
 ) {
   const r = await fetch(new URL("/unlock", host), {
     method: "POST",

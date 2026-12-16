@@ -72,6 +72,8 @@ export async function engine(env, origin, provider = gateway(env)) {
     initialized.add(db);
   }
   const live = env.STAGE === "production";
+  // Manual inquiries must never become a backlog of unsolicited emails.
+  const queueMail = !live || Boolean(env.MAIL_KEY && env.MAIL_FROM);
   const row = async (s) => {
     const r = await s.first();
     check(r, "Record unavailable. Check your private key.", 404);
@@ -163,6 +165,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     if (event)
       batch.push(sql("INSERT INTO events VALUES(?,?)", event, Date.now()));
     if (
+      queueMail &&
       ![
         "Preparing payment",
         "Checkout created",
@@ -263,7 +266,7 @@ export async function engine(env, origin, provider = gateway(env)) {
         JSON.stringify(o),
         o.created,
       ),
-      notification(o, subject, key),
+      ...(queueMail ? [notification(o, subject, key)] : []),
     ]);
     return { id, key };
   }

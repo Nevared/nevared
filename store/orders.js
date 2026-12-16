@@ -27,6 +27,9 @@ export async function start({
       if (c.staging)
         info.textContent =
           "Staging only. Use fictional details. No live orders or email.";
+      else if (c.mode === "closed")
+        info.textContent =
+          "We review requests manually. Save the tracking key after you submit to see our reply. We won’t send an automatic email.";
       if (order) {
         stat("checkout_start");
         const list = form.elements.batch;
@@ -109,7 +112,7 @@ export async function start({
       const line = (k, v) =>
         `<div class="line row"><span>${escape(k)}</span><b>${escape(v)}</b></div>`;
       area.innerHTML = `<article class="panel record"><small>${o.staging ? "STAGING · " : ""}${escape(o.id)}</small><h2>${labels[o.status]}</h2>
- <p>Save this private key to check your request later. Anyone with the key can manage the request.</p><small>${escape(key)}</small><button class="plain" id="copyKey">Copy tracking key</button>
+ <p>Save this private key to see our replies at Order tracking. Anyone with the key can manage the request.</p><small>${escape(key)}</small><button class="plain" id="copyKey">Copy tracking key</button>
  ${o.lines.map((l) => line(l.qty + " × " + l.name, l.price !== null ? money(l.price * l.qty) : "By quote")).join("")}
  ${o.batch ? line("Batch", o.batch) : ""}${o.start ? line("Dispatch", o.start + " to " + o.end) : ""}
  ${o.total != null ? line("Shipping", money(o.shipping)) + line("Tax", money(o.tax)) + line("Total", money(o.total)) : ""}
