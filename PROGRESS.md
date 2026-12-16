@@ -1,3 +1,13 @@
+# Phase 1 • December 15, 2026
+
+Protected V3 now contains the equipment payment and notification hardening work. [Walkthrough and test evidence](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Consolidated development checklist](REMAINING_TASKS.md).
+
+The application change is abee724. A full local regression including 30 Node tests, synthetic browser payments, backup recovery and manager workflows passed. The protected Cloudflare preview passed its file and browser checks. Production stayed on 9a2c719. Stripe sandbox, verified inbox, production recovery and business approvals remain outstanding. No later phase was implemented in this review.
+
+## Earlier work
+
+---
+
 # NevaRed V3 • December 15, 2026
 
 [Protected storefront](https://v3.nevared.pages.dev/) · [Launch and recovery](V3-LAUNCH.md) · [Approval checklist](REMAINING_TASKS.md)

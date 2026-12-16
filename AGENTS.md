@@ -1,3 +1,13 @@
+# Phase-based work
+
+Start with REMAINING_TASKS.md, then consult ARCHITECTURE.md and only the relevant implementation and tests. Work on one requested phase at a time. Phase 1 is in protected development. Use the v3 branch. Keep the quote-only production branch and DNS unchanged unless the owner explicitly approves release. A prior release approval is not permission to launch payments, enroll customers, send messages or incur costs.
+
+Reuse the commerce modules, schema, manager and simulator. Test targeted changes with node --test tests/commerce.mjs and build before browser tests. Run the full verifier and tracked-file audit at milestones. Record actual results and remaining gates, keep one checklist and use private logs. Never ship local lab routes, practice credentials or internal supplier records in dist. Do not infer hardware protocols.
+
+The current customer calculator deducts Stripe processing and software fees only. Existing quoted prices, fee policy and brand remain in force. Production uses manual replies with automatic mail off. The operational walkthrough is PHASE-1.md.
+
+---
+
 # V3 working instructions
 
 Read V3-LAUNCH.md first. V3 supersedes the static v1 source, preview and operations descriptions below. Use the v3 branch, store/ for public UI, commerce/ for the server, functions/ for Pages and pricing.json for prices. Preserve the separate local sandbox, original export and review gate. Use the protected v3 preview and simulated data only. The official review port is 4533. Local screenshots and private evidence stay outside Git. Run tools/verify.mjs and tools/audit.mjs before review. No production promotion, activation, marketing, credentials, purchases or changes to DNS without explicit scope.

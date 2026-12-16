@@ -1,59 +1,56 @@
-# NevaRed V3 • Commercial release checklist
+# Consolidated NevaRed development checklist
 
-See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). V3 is live for manual quotes. Payments and automated mail remain off.
+Updated December 15, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
-## Complete
+## Phase 1 • Equipment ecommerce • Implemented in development, provider and launch checks open
 
-- [x] Create a remote rollback tag and separate V3 preview branch, access gate and staging D1 binding.
-- [x] Implement the storefront, all seven station price pairs, reference images, spec downloads, accessories, illustrative artwork, software demo, calculator and guest sales flow.
-- [x] Implement admin, customer status, provisioning controls, Stripe and mail adapters, maintenance job source, functional tests, noindex and nonidentifying event hooks.
-- [x] Review the private product evidence and competitor sites, check mobile layouts and provide the launch and rollback runbook.
+### Reused and verified
 
-## Before opening sales
+- [x] Preserve the private repository, Cloudflare, live quote service, protected preview, pricing, product pages, cart, February 2027 target, tracking, manager, DNS and rollback point.
+- [x] Preserve $849 for the eight-slot model, $699 for four slots, the existing larger-model quote prices and independent planned future prices. Keep 10% of gross rental revenue plus separate processing and no mandatory monthly software subscription.
+- [x] Retain the production D1 database and its separate preview database. Keep guest keys, owner administration and simulated Operator screens independent.
+- [x] Preserve shipment review, approved-lane rules, cutoff and stock controls, delays, consent and full pre-shipment refunds. Keep accessory approval and larger models quote-only until authorized.
 
-- [ ] Owner to accept visual treatment, contact mailbox, legal seller name and address, payment and return terms. Approve each final SKU, colors, capacities, packs, warranty scope, licenses, compatible readers, software access and fulfillment process in writing. No other models or accessories enabled by default.
-- [ ] Verify US product safety and radio documentation for actual shipping revisions. Confirm battery test summaries, packaging, markings, training, domestic and import lanes, freight quotes and returns. Complete sample testing and inspect in the US.
-- [ ] Confirm tax registrations and address-based amounts, business opportunity and earnings disclosures, draft policies, record retention and privacy obligations with qualified advisers. Assess whether software is ready for each promised service.
-- [ ] Confirm February 2027 feasibility, carrier disruptions, US receiving time, firm cutoff, capacity, dispatch windows and exception handling. Avoid treating a target month as a shipping promise.
-- [ ] Configure and test Stripe sandbox transactions and signed delivery, Zoho verified sending, authorized inbox receipt, bounces and retries. Approve any paid account or email DNS request first.
-- [ ] Review the dedicated production database and credentials, least privilege and MFA, supervised reconciliation schedule, failed-job alerts, encrypted exports, restore exercise, load and security review. Verify on physical mobile devices and with assistive technology.
-- [x] Release V3 in manual quote mode and verify production tracking with payments closed.
-- [ ] Separately approve any controlled transaction and subsequent activation for eligible reviewed quotes. Continue to require approval before marketing or indexing.
+### Built and tested in the protected branch
 
-## Later
+- [x] Add retriable order submissions, revision-controlled quotes, original purchase snapshots and consistent charge totals. Keep support messages separate from approved terms.
+- [x] Recover interrupted checkout, handle early and duplicate settlement, check refund activity before live dispatch, stop uncertain refund retries and flag partial or post-shipment refunds.
+- [x] Add notification failure visibility and verified retry controls, a printable order record that excludes the private key, and a local rehearsal with synthetic provider and inbox.
+- [x] Limit the customer calculator to processing and software fees. Maintain existing branding and operator demo.
+- [x] Test local backup recovery and migration, exercise browser workflows and verify the deployment in protected Cloudflare staging.
 
-- [ ] Source accurate CAD or indexed photography for a true 360° view. Retain the real-photo gallery until then.
-- [ ] Integrate and verify reader, remote dispense, return, rental accounting, timeouts and recovery on physical equipment. Do not charge replacement fees from a simulation.
-- [ ] Decide on automated freight, tax, staff roles, multi-location software, analytics destination and Marketplace separately.
+### Open gates before any live payment
 
----
+- [ ] Complete real Stripe sandbox and Zoho inbox acceptance tests. Record provider evidence with secret values and customer data removed. Verify actual shipping and refund messages, retries and bounces.
+- [ ] Verify scheduler execution, failed-job monitoring, incident response, D1 recovery, encrypted backups, customer retention rules and owner access controls. Test peak concurrency, browser accessibility and physical devices.
+- [ ] Inspect the sample and confirm kit contents, US reader and carrier compatibility, warranty, branding and resale rights, firmware, safety evidence, transport documentation, storage and return procedure. Preserve the private evidence packet.
+- [ ] Confirm supplier capacity, import lanes, US receiving and inspection time, domestic rates and any free ground eligibility. Approve order cutoff and a defensible dispatch window. February is a target only.
+- [ ] Confirm legal seller and address, applicable taxes and freight treatment, review of earnings claims, business opportunity disclosures, policies, refunds and the actual contracted operator service.
+- [ ] Obtain separate owner authorization before a specific controlled payment, public paid preorders, promotion, indexing, paid services or DNS changes. Keep the public release quote-only now.
 
-# Earlier independent hosting checklist • historical
+## Phase 2 • Eight-slot 3D experience • Source photos available, model missing
 
+- [x] Preserve the screened eight-slot multi-angle photos, gallery, zoom and initial measurements. No matched CAD or complete spin set found.
+- [ ] Confirm dimensions and reader, then use supplier-authorized geometry or clearly labeled reconstruction. Build replaceable branding, screen and materials, camera zoom, dispensing and return, simulated payment and receipt. Test lazy loading, reduced motion, mobile fallback and a performance budget.
 
-# Development checklist
+## Phase 3 • Operator • Concept only
 
-## Preserved and tested
+- [x] Retain the existing simulated rate, location, revenue and station walkthrough.
+- [ ] Build separate business identity, tenant-scoped authorization, role audits, locations, machine state, rentals, reporting, analytics and payout views. Prove isolation across businesses.
 
-- [x] Archive all original site files, retain local test application and create one-click preview.
-- [x] Verify six pages at two pixel-comparison widths, four responsive widths, navigation, pricing, imagery, calculator, effects and planner.
-- [x] Verify simulated shipping, consent, payment, notification, delay and refund workflows locally. No public contact form exists.
-- [x] Verify protected DNS baseline and prepare an isolated HTTPS redirect rule without applying it.
-- [x] Test a local clean clone, tagged archive recovery and nonpublishing release verification.
-- [x] Publish separate independent Pages preview and check its HTTPS, headers and interactive flows.
+## Phase 4 • Connect and Terminal • Missing
 
-## Migration gates
+- [ ] Use Stripe test connected accounts, simulated readers and a reconciled ledger for gross rentals, 10% software fees, processor fees, refunds and payouts. Keep hardware sales out of this ledger.
 
-- [x] Verify remote source and tag history in the private GitHub repository.
-- [x] Verify Git-linked Pages builds and separate staging and production branches.
-- [x] Obtain approval for exact production domain and redirect changes before attaching either hostname.
-- [x] Verify certificates, redirects, DNSSEC, protected email records and production parity after cutover.
-- [x] Confirm the previous production version is selectable for rollback and verify its contents over HTTPS.
-- [ ] Exercise a live rollback only during an authorized recovery or drill. Retain the original publication until authorized to retire it.
+## Phase 5 • Rentals and virtual equipment • Transition prototype only
 
-## Commercial launch gates
+- [x] Preserve the tested consent, authorization, unlock, return and non-return state model.
+- [ ] Add a durable rental engine, virtual machine and repeatable fault cases. Design the adapter contract around documented capabilities. Verify expiration, failed dispensing, reconciliation, duplicate events and late returns.
 
-- [ ] Confirm actual kits, photos, hardware integration, safety evidence, batch schedule, US receiving address and compliant ground rates. Continue quote-only handling for unapproved machines.
-- [ ] Approve business policies, tax treatment, cancellation process, privacy, retention and support. Keep the public planner informational.
-- [ ] Configure a secure production backend and authenticated operator access. Test hosted Stripe sandbox, delivery of real transactional email, webhook recovery, order reconciliation and backups.
-- [ ] Review indexing and marketing metadata separately. No live payment, advertising or paid upgrades without authorization.
+## Phase 6 • Network marketplace • Informational page retained
+
+- [ ] Define ownership verification, authorized listing data, network valuation evidence, transfer permissions, settlement, privacy and disputes. Keep trading inactive.
+
+## Phase 7 • Physical integration • Waiting on hardware and API
+
+- [ ] Inventory the actual unit and documentation, map supported operations, validate adapter behavior on a controlled bench and reconcile real returns, payments and outages before any field pilot. No assumed supplier commands.

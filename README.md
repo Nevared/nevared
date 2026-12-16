@@ -1,3 +1,11 @@
+# NevaRed equipment sales
+
+[Phase 1 preview and walkthrough](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Consolidated roadmap](REMAINING_TASKS.md)
+
+Use Practice NevaRed.command for an isolated checkout and refund exercise. The public store remains on the prior quote-only release. The production and rehearsal manager logins are independent.
+
+---
+
 # NevaRed V3
 
 [Protected V3](https://v3.nevared.pages.dev/) · [Public site](https://nevared.com/) · [Owner guide](V3-LAUNCH.md) · [Progress](PROGRESS.md) · [Approvals](REMAINING_TASKS.md)
