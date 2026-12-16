@@ -48,7 +48,9 @@ export function gateway(env, send = fetch) {
     let r;
     try {
       r = await send("https://api.stripe.com/v1/" + path, {
-        redirect: "error",
+        // Older Pages runtimes reject redirect: "error" before making a request.
+        // Never follow a redirect with credentials. The !ok guard rejects 3xx.
+        redirect: "manual",
         method: fields ? "POST" : "GET",
         signal: AbortSignal.timeout(12000),
         headers: {

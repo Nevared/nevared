@@ -704,7 +704,23 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   assert.equal(calls[1].headers["Idempotency-Key"], "refund-NR-TEST");
   assert.equal(calls[1].body.get("amount"), "173320");
   assert.equal(JSON.parse(calls[2].body).track_clicks, false);
-  assert(calls.every((c) => c.redirect === "error"));
+  assert.deepEqual(
+    calls.map((c) => c.redirect),
+    ["manual", "manual", "error"],
+  );
+});
+test("Stripe requests never forward credentials on redirects", async () => {
+  let calls = 0;
+  const g = gateway({ STRIPE_KEY: "sk_test_example" }, async (url, options) => {
+    calls++;
+    assert.equal(options.redirect, "manual");
+    return Response.redirect("https://example.invalid", 307);
+  });
+  await assert.rejects(
+    g.session("cs_test_example"),
+    (e) => e.diagnostic === "Stripe 307 · rejected",
+  );
+  assert.equal(calls, 1);
 });
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
