@@ -1,3 +1,4 @@
+import { renderMail } from "./email.js";
 const encoder = new TextEncoder();
 const hex = (bytes) =>
   Array.from(new Uint8Array(bytes), (v) =>
@@ -184,33 +185,48 @@ export function gateway(env, send = fetch) {
       return !res.has_more && matches.length === 1 ? matches[0] : null;
     },
     refundState: (id) => request("refunds/" + encodeURIComponent(id)),
-    async mail({ recipient, subject, body }) {
+    async mail(message) {
+      const { id, recipient } = message;
       if (
-        !env.MAIL_KEY ||
-        !env.MAIL_FROM ||
-        (!live && recipient !== env.TEST_INBOX)
+        !env.MAIL_KEY?.startsWith("re_") ||
+        env.MAIL_FROM !== "orders@notify.nevared.com" ||
+        !/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(recipient) ||
+        !(live
+          ? env.MAIL_MODE === "production" && !env.TEST_INBOX
+          : env.MAIL_MODE === "test" && recipient === env.TEST_INBOX) ||
+        !validMailId(id, live)
       )
         throw Error("Mail disabled");
-      const r = await send("https://cpaas.zoho.com/v1.1/email", {
+      const response = await send("https://api.resend.com/emails", {
         redirect: "manual",
         method: "POST",
         signal: AbortSignal.timeout(10000),
         headers: {
-          Authorization: "Zoho-enczapikey " + env.MAIL_KEY,
+          Authorization: "Bearer " + env.MAIL_KEY,
           "Content-Type": "application/json",
-          Accept: "application/json",
+          "Idempotency-Key": "nevared/" + id,
         },
         body: JSON.stringify({
-          from: { address: env.MAIL_FROM, name: "NevaRed" },
-          to: [{ email_address: { address: recipient } }],
-          subject,
-          textbody: body,
-          track_clicks: false,
-          track_opens: false,
+          from: "NevaRed <" + env.MAIL_FROM + ">",
+          to: [recipient],
+          ...renderMail(message, live),
         }),
       });
-      if (!r.ok) throw Error("Mail rejected");
-      return true;
+      if (!response.ok)
+        throw Object.assign(Error("Mail rejected"), {
+          mailStatus: response.status,
+        });
+      const result = await response.json();
+      if (!result?.id) throw Error("Unconfirmed response");
+      return result.id;
     },
   };
+}
+// The send window ends before Resend's 24-hour idempotency expiry.
+// Unversioned practice rows and messages from a different stage never qualify.
+export function validMailId(id, live) {
+  if (!/^m[pt][a-f0-9]{46}$/.test(id) || id[1] !== (live ? "p" : "t"))
+    return false;
+  const age = Date.now() - parseInt(id.slice(2, 14), 16);
+  return age >= 0 && age < 23 * 3600000;
 }

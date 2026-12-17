@@ -61,7 +61,9 @@ export async function engine(env, origin, provider = gateway(env)) {
   await initialize(db, sql, initial);
   const live = env.STAGE === "production";
   // Manual inquiries must never become a backlog of unsolicited emails.
-  const queueMail = !live || Boolean(env.MAIL_KEY && env.MAIL_FROM);
+  const queueMail =
+    !live ||
+    Boolean(env.MAIL_MODE === "production" && env.MAIL_KEY && env.MAIL_FROM);
   const row = async (s) => {
     const r = await s.first();
     check(r, "Record unavailable. Check your private key.", 404);
@@ -114,18 +116,24 @@ export async function engine(env, origin, provider = gateway(env)) {
         " and tax " +
         amounts(o.tax) +
         ".\n";
-    if (o.start) body += "Dispatch " + o.start + " to " + o.end + ".\n";
+    if (
+      o.start &&
+      !["cancelled", "refunded", "refunding", "shipped", "delay"].includes(
+        o.status,
+      )
+    )
+      body += "Dispatch " + o.start + " to " + o.end + ".\n";
     if (o.status === "delay")
       body +=
-        "Please approve dispatch by " +
+        "Proposed dispatch date " +
         o.proposed +
-        " or cancel for a full refund. Without approval by " +
+        ". Accept the change or cancel for a full refund. Without approval by " +
         o.respondBy +
         " we will cancel and refund.\n";
     if (o.tracking) body += "Tracking " + o.tracking + "\n";
     if (o.quoteTerms)
       body += "\nApproved configuration\n" + o.quoteTerms + "\n";
-    if (o.reply) body += "\n" + o.reply + "\n";
+    if (label === "Support update" && o.reply) body += "\n" + o.reply + "\n";
     body +=
       "\nReview your request at " +
       o.origin +
@@ -134,7 +142,9 @@ export async function engine(env, origin, provider = gateway(env)) {
       "\n\nNevaRed";
     return sql(
       "INSERT INTO outbox(id,recipient,subject,body,due) VALUES(?,?,?,?,?)",
-      random(),
+      (live ? "mp" : "mt") +
+        Date.now().toString(16).padStart(12, "0") +
+        random().slice(0, 34),
       o.email,
       "NevaRed · " + label + " · " + o.id,
       body,
@@ -225,7 +235,10 @@ export async function engine(env, origin, provider = gateway(env)) {
       history: [],
       message: data.message ? txt(data.message, 1500) : "",
     };
-    check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email) && !o.name.includes("\n"));
+    check(
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email) &&
+        !/[\n@]|https?:|www\./i.test(o.name),
+    );
     check(["contact", "bulk", "support", "order"].includes(o.kind));
     if (o.kind === "order") {
       check(
@@ -296,7 +309,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     return { id, key };
   }
   const { enabled, canPay, canContinue } = paymentPolicy(env, origin);
-  const { flush, problems, retry } = delivery(sql, provider);
+  const { flush, problems, retry } = delivery(sql, provider, env);
   async function status(key) {
     const o = await access(key),
       c = await settings();

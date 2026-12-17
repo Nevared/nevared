@@ -38,10 +38,10 @@ export async function start({
       const c = await api("catalog");
       if (c.staging)
         info.textContent =
-          "Staging only. Use fictional details. No live orders or email.";
+          "Staging only. Use fictional details. Test emails are restricted to the approved inbox.";
       else if (c.mode === "closed")
         info.textContent =
-          "We review requests manually. Save the tracking key after you submit to see our reply. We won’t send an automatic email.";
+          "We review requests manually. Check your email for confirmation and save your private tracking key.";
       if (order) {
         stat("checkout_start");
         const list = form.elements.batch;

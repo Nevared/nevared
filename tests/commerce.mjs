@@ -663,13 +663,14 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   const g = gateway(
     {
       STRIPE_KEY: "sk_test_example",
-      MAIL_KEY: "fixture",
-      MAIL_FROM: "store@example.invalid",
+      MAIL_KEY: "re_fixture",
+      MAIL_MODE: "test",
+      MAIL_FROM: "orders@notify.nevared.com",
       TEST_INBOX: order.email,
     },
     async (url, req) => {
       calls.push({ url, ...req });
-      return Response.json({});
+      return Response.json({ id: "accepted" });
     },
   );
   const o = {
@@ -686,7 +687,12 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   };
   await g.create(o);
   await g.refund(o);
-  await g.mail({ recipient: order.email, subject: "Demo", body: "Received" });
+  await g.mail({
+    id: "mt" + Date.now().toString(16).padStart(12, "0") + "a".repeat(34),
+    recipient: order.email,
+    subject: "Demo",
+    body: "Received",
+  });
   assert.equal(calls[0].headers["Stripe-Version"], "2026-11-18.endive");
   assert.equal(calls[0].body.get("allowed_payment_method_types[0]"), "card");
   assert.equal(calls[0].body.has("payment_method_types[0]"), false);
@@ -707,7 +713,7 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   assert.equal(calls[0].headers["Idempotency-Key"], "checkout-NR-TEST");
   assert.equal(calls[1].headers["Idempotency-Key"], "refund-NR-TEST");
   assert.equal(calls[1].body.get("amount"), "173320");
-  assert.equal(JSON.parse(calls[2].body).track_clicks, false);
+  assert.match(JSON.parse(calls[2].body).html, /mark.png/);
   assert.deepEqual(
     calls.map((c) => c.redirect),
     ["manual", "manual", "manual"],
@@ -805,4 +811,126 @@ test("incomplete or conflicting Stripe lists never prove a session absent", asyn
       /Review sessions/,
     );
   }
+});
+
+import { renderMail } from "../commerce/email.js";
+test("nine branded notices use safe tracking links and escaped content", async () => {
+  const { a, quote, pay, env } = await fixture(2);
+  const x = await quote();
+  await pay(x);
+  const op = async (action, values) =>
+    a.admin({
+      id: x.id,
+      version: (await a.status(x.key)).version,
+      action,
+      ...values,
+    });
+  await op("reply", { reply: "Hello <img src=x> & thanks" });
+  await op("delay", { proposed: day(45), respondBy: day(18) });
+  await a.customer({
+    key: x.key,
+    version: (await a.status(x.key)).version,
+    action: "accept",
+  });
+  await a.customer({ key: x.key, action: "cancel" });
+  const y = await quote();
+  await pay(y);
+  env.DB.prepare(
+    "UPDATE records SET data=json_set(data,'$.start',?) WHERE id=?",
+  )
+    .bind(day(0), y.id)
+    .run();
+  await a.admin({
+    id: y.id,
+    version: (await a.status(y.key)).version,
+    action: "ship",
+    tracking: "TEST-123",
+  });
+  const rows = env.DB.prepare("SELECT * FROM outbox").all().results;
+  const titles = new Set();
+  for (const m of rows) {
+    const { html, text, subject } = renderMail(m, false);
+    assert.match(subject, /^\[TEST\]/);
+    assert.match(html, /https:\/\/v3.nevared.pages.dev\/tracking\//);
+    assert.doesNotMatch(html, /<img src=x>/);
+    assert.match(html, /mark.png/);
+    assert.ok(text.includes("cristian@nevared.com"));
+    titles.add(html.match(/<h1[^>]*>(.*?)<\/h1>/)[1]);
+    const prod = renderMail(m, true);
+    assert.doesNotMatch(prod.html, /pages.dev|TEST ONLY/);
+    assert.ok(prod.text.includes("https://nevared.com/tracking/"));
+  }
+  assert.equal(titles.size, 9);
+  assert.ok(renderMail(rows[0], true).html.includes("#" + x.key));
+  assert.ok(renderMail(rows.at(-1), true).html.includes("TEST-123"));
+});
+test("Resend retries retain identical payloads, reject stale mail and isolate stages", async () => {
+  const env = {
+    DB: localDb(),
+    MAIL_MODE: "test",
+    MAIL_KEY: "re_fixture",
+    MAIL_FROM: "orders@notify.nevared.com",
+    TEST_INBOX: order.email,
+  };
+  const sent = [];
+  const provider = gateway(env, async (url, req) => {
+    sent.push(req);
+    if (sent.length === 1) return new Response("", { status: 503 });
+    return Response.json({ id: "demo" });
+  });
+  const a = await engine(env, home, provider);
+  await a.request(order);
+  await a.request({ ...order, email: "other@example.invalid" });
+  const first = env.DB.prepare("SELECT * FROM outbox ORDER BY rowid").first();
+  await a.flush();
+  assert.equal((await a.list()).deliveryIssues[0].outcome, "HTTP 503");
+  env.DB.prepare("UPDATE outbox SET due=0").run();
+  await Promise.all([a.flush(), a.flush()]);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].body, sent[1].body);
+  assert.equal(sent[0].headers["Idempotency-Key"], "nevared/" + first.id);
+  assert.equal(
+    sent[1].headers["Idempotency-Key"],
+    sent[0].headers["Idempotency-Key"],
+  );
+  assert.equal(
+    env.DB.prepare("SELECT provider_id FROM mail_attempts").first().provider_id,
+    "demo",
+  );
+  for (const id of ["old", "mt" + "0".repeat(46), "mp" + first.id.slice(2)])
+    await assert.rejects(provider.mail({ ...first, id }));
+  await assert.rejects(
+    provider.mail({ ...first, recipient: "other@example.invalid" }),
+  );
+  assert.equal(sent.length, 2);
+});
+test("production sends once for a replayed request and cannot use preview keys", async () => {
+  const env = {
+    STAGE: "production",
+    DB: localDb(),
+    MAIL_MODE: "production",
+    MAIL_KEY: "re_fixture",
+    MAIL_FROM: "orders@notify.nevared.com",
+  };
+  const calls = [];
+  const a = await engine(
+    env,
+    "https://nevared.com",
+    gateway(env, async (url, req) => {
+      calls.push(JSON.parse(req.body));
+      return Response.json({ id: "accepted" });
+    }),
+  );
+  const data = { ...order, nonce: "1".repeat(48) };
+  const { key } = await a.request(data);
+  await a.request(data);
+  await a.flush();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].to, [order.email]);
+  assert.ok(calls[0].html.includes("https://nevared.com/tracking/#" + key));
+  assert.ok(!calls[0].subject.includes("[TEST]"));
+  env.TEST_INBOX = order.email;
+  await a.request(order);
+  await a.flush();
+  assert.equal(calls.length, 1);
 });
