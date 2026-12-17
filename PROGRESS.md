@@ -1,3 +1,12 @@
+# Stripe website release • December 16, 2026
+
+[NevaRed](https://nevared.com/) now runs the reviewed equipment checkout and refund integration from `73b7c94` on production and main. The previous release was `9a2c719`. The release keeps the public calculator, catalog, prices, approved contact details and quote-only sales process. No live credential, Stripe activation, automatic mail, scheduled job or DNS configuration change was made. The private V3 branch retains its separate calculator work.
+
+- The [Stripe sandbox record](STRIPE-SETUP.md) covers three hosted successes, two full refunds, a decline, cancellation, a duplicate delivery, and ten successful webhook deliveries. No live transaction occurred.
+- Local checks passed with 34 tests, four layout widths, browser practice, a file audit and the release verifier. The protected release preview and public site matched all 88 served files. The deployed browser checks passed at 390 and 1440 pixels, including a separate mobile quote check. No physical phone was used.
+- After deployment, the public API and manager both reported closed. February remained disabled without dispatch dates. The existing QA record remained accessible and unpaid, the mail queue was empty, checkout was blocked, and unsigned webhook and unauthorized maintenance requests were rejected. Both preview gates returned 401. An old parking redirect resolved after refreshing the Mac's resolver cache. Public redirects, certificate challenge exceptions, DNSSEC and protected DNS checks passed.
+- Live setup still requires the owner's email and business verification, underwriting review, confirmed operating terms, production credentials and webhook, operational checks, and explicit approval. Follow [the release checklist](REMAINING_TASKS.md).
+
 # Phase 1 • December 15, 2026
 
 Protected V3 now contains the equipment payment and notification hardening work. [Walkthrough and test evidence](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Consolidated development checklist](REMAINING_TASKS.md).

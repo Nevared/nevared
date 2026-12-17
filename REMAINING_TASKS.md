@@ -2,7 +2,7 @@
 
 Updated December 16, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
-## Phase 1 • Equipment ecommerce • Implemented in development, provider and launch checks open
+## Phase 1 • Equipment checkout integrated, live payments closed
 
 ### Reused and verified
 
@@ -20,6 +20,8 @@ Updated December 16, 2026. This is the single working backlog. Prior handoffs re
 - [x] Test local backup recovery and migration, exercise browser workflows and verify the deployment in protected Cloudflare staging.
 
 - [x] Verify [Stripe-hosted sandbox equipment checkout, signed webhooks, duplicate delivery, payment status, and a full refund](STRIPE-SETUP.md) against both dashboards.
+
+- [x] Release the payment integration in quote-only mode and verify the public manager, tracking, blocked checkout, mobile forms and protected preview. See [release evidence](PROGRESS.md).
 
 ### Open gates before any live payment
 

@@ -4,6 +4,10 @@ December 16, 2026 (US Eastern) · [Stripe test payments](https://dashboard.strip
 
 **Stripe-hosted sandbox payments passed. Live checkout remains disabled.** The NevaRed account and its separate sandbox exist. Stripe's setup guide still marked email verification and Activate Payments as not started. There is no evidence of live approval, payout eligibility or account-specific preorder clearance. No money moved. No paid service, subscription, automatic tax, banking or rental payment product was added.
 
+## Website deployment
+
+The payment integration was deployed in closed mode to [nevared.com](https://nevared.com/) at commit `73b7c94`. Production uses separate data and has no sandbox secrets. No live destination was connected. [Release verification](PROGRESS.md) covers the public API and browser checks.
+
 ## Evidence from Stripe and NevaRed
 
 The records below use the last five characters of the order reference. The amounts exclude freight and tax for these fictional tests only. The February 15–28 dispatch window and January 20 cutoff were fixtures, not commitments. Stripe used its [official test payment methods](https://docs.stripe.com/testing) on checkout.stripe.com. The customer tracking page, Stripe Dashboard, staging manager and D1-backed management API were checked.
