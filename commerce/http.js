@@ -177,7 +177,7 @@ export async function handle(
     }
     if (
       env.MAIL_KEY &&
-      ["request", "customer", "manage"].includes(route) &&
+      ["request", "customer", "manage", "catalog"].includes(route) &&
       data.action !== "sweep"
     )
       waitUntil(api.flush());

@@ -903,3 +903,33 @@ test("Resend retries retain identical payloads, reject stale mail and isolate st
   );
   assert.equal(sent.length, 2);
 });
+test("production sends once for a replayed request and cannot use preview keys", async () => {
+  const env = {
+    STAGE: "production",
+    DB: localDb(),
+    MAIL_MODE: "production",
+    MAIL_KEY: "re_fixture",
+    MAIL_FROM: "orders@notify.nevared.com",
+  };
+  const calls = [];
+  const a = await engine(
+    env,
+    "https://nevared.com",
+    gateway(env, async (url, req) => {
+      calls.push(JSON.parse(req.body));
+      return Response.json({ id: "accepted" });
+    }),
+  );
+  const data = { ...order, nonce: "1".repeat(48) };
+  const { key } = await a.request(data);
+  await a.request(data);
+  await a.flush();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].to, [order.email]);
+  assert.ok(calls[0].html.includes("https://nevared.com/tracking/#" + key));
+  assert.ok(!calls[0].subject.includes("[TEST]"));
+  env.TEST_INBOX = order.email;
+  await a.request(order);
+  await a.flush();
+  assert.equal(calls.length, 1);
+});

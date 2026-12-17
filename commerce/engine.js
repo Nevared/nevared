@@ -116,12 +116,18 @@ export async function engine(env, origin, provider = gateway(env)) {
         " and tax " +
         amounts(o.tax) +
         ".\n";
-    if (o.start) body += "Dispatch " + o.start + " to " + o.end + ".\n";
+    if (
+      o.start &&
+      !["cancelled", "refunded", "refunding", "shipped", "delay"].includes(
+        o.status,
+      )
+    )
+      body += "Dispatch " + o.start + " to " + o.end + ".\n";
     if (o.status === "delay")
       body +=
-        "Please approve dispatch by " +
+        "Proposed dispatch date " +
         o.proposed +
-        " or cancel for a full refund. Without approval by " +
+        ". Accept the change or cancel for a full refund. Without approval by " +
         o.respondBy +
         " we will cancel and refund.\n";
     if (o.tracking) body += "Tracking " + o.tracking + "\n";
@@ -229,7 +235,10 @@ export async function engine(env, origin, provider = gateway(env)) {
       history: [],
       message: data.message ? txt(data.message, 1500) : "",
     };
-    check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email) && !o.name.includes("\n"));
+    check(
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email) &&
+        !/[\n@]|https?:|www\./i.test(o.name),
+    );
     check(["contact", "bulk", "support", "order"].includes(o.kind));
     if (o.kind === "order") {
       check(
@@ -419,54 +428,6 @@ export async function engine(env, origin, provider = gateway(env)) {
     const o = await get(f.id),
       c = await settings();
     check(o.version === f.version, "Refresh the order first.", 409);
-    // Temporary protected preview acceptance run. Only canned notices for
-    // the matching private test request. No order or payment mutations.
-    if (f.action === "mailAcceptance") {
-      check(
-        !live &&
-          origin === "https://v3.nevared.pages.dev" &&
-          env.MAIL_MODE === "test" &&
-          env.MAIL_KEY &&
-          o.email === env.TEST_INBOX &&
-          o.kind === "order" &&
-          o.message === "Transactional email QA" &&
-          o.status === "received",
-      );
-      const sample = {
-        ...o,
-        shipping: 2000,
-        tax: 1000,
-        total: 87900,
-        start: "2027-02-10",
-        end: "2027-02-15",
-        quoteTerms: "One 8-slot station with eight power banks. Sample only.",
-      };
-      await commit([
-        sql("INSERT INTO events VALUES(?,?)", "mail-qa-" + o.id, Date.now()),
-        notification(sample, "Quote approved"),
-        notification(sample, "Payment received · Order confirmed"),
-        notification(
-          {
-            ...sample,
-            status: "delay",
-            proposed: "2027-02-24",
-            respondBy: "2027-02-12",
-          },
-          "Shipment delay · Response needed",
-        ),
-        notification(
-          { ...sample, end: "2027-02-24" },
-          "Revised dispatch accepted",
-        ),
-        notification(
-          { ...sample, tracking: "TEST-NR-024 · Sample tracking number" },
-          "Shipment dispatched",
-        ),
-        notification(sample, "Cancelled · Refund requested"),
-        notification(sample, "Refund confirmed"),
-      ]);
-      return;
-    }
     if (f.action === "quote") {
       check(
         ["received", "quoted"].includes(o.status) &&
