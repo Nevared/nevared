@@ -32,21 +32,77 @@ export async function verify(raw, signature, secret) {
       return true;
   return false;
 }
-export function gateway(env) {
+// Only allow fixed diagnostics through the protected preview manager. Never
+// return Stripe response bodies, request headers or customer details.
+export class ProcessorError extends Error {
+  constructor(status, category) {
+    super("Payment service unavailable");
+    this.diagnostic = "Stripe " + status + " · " + category;
+  }
+}
+export function gateway(env, send = fetch) {
   const live = env.STAGE === "production";
   async function request(path, fields, key) {
     if (!(env.STRIPE_KEY || "").startsWith(live ? "sk_live_" : "sk_test_"))
       throw Error("Wrong processor environment");
-    const r = await fetch("https://api.stripe.com/v1/" + path, {
-      method: fields ? "POST" : "GET",
-      signal: AbortSignal.timeout(12000),
-      headers: {
-        Authorization: "Bearer " + env.STRIPE_KEY,
-        ...(key ? { "Idempotency-Key": key } : {}),
-      },
-      body: fields ? new URLSearchParams(fields) : undefined,
-    });
-    if (!r.ok) throw Error("Payment service unavailable");
+    let r;
+    try {
+      r = await send("https://api.stripe.com/v1/" + path, {
+        // Older Pages runtimes reject redirect: "error" before making a request.
+        // Never follow a redirect with credentials. The !ok guard rejects 3xx.
+        redirect: "manual",
+        method: fields ? "POST" : "GET",
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          Authorization: "Bearer " + env.STRIPE_KEY,
+          "Stripe-Version": "2026-11-18.endive",
+          ...(fields
+            ? { "Content-Type": "application/x-www-form-urlencoded" }
+            : {}),
+          ...(key ? { "Idempotency-Key": key } : {}),
+        },
+        body: fields ? new URLSearchParams(fields) : undefined,
+      });
+    } catch (e) {
+      throw new ProcessorError(
+        "network",
+        e.name === "TimeoutError" ? "timeout" : "request failed",
+      );
+    }
+    if (!r.ok) {
+      const { error } = (await r.json().catch(() => ({}))) || {};
+      const categories = [
+        "api_key_expired",
+        "account_invalid",
+        "parameter_missing",
+        "parameter_unknown",
+        "email_invalid",
+        "resource_missing",
+        "invalid_request_error",
+        "authentication_error",
+        "idempotency_error",
+        "api_error",
+        "permission_error",
+        "rate_limit_error",
+      ];
+      const category =
+        [error?.code, error?.type].find((v) => categories.includes(v)) ||
+        "rejected";
+      const param = [
+        "customer_email",
+        "expires_at",
+        "success_url",
+        "cancel_url",
+        "mode",
+        "allowed_payment_method_types",
+        "line_items",
+        "currency",
+      ].find((v) => v === error?.param);
+      throw new ProcessorError(
+        r.status,
+        category + (param ? " · " + param : ""),
+      );
+    }
     return r.json();
   }
   return {
@@ -54,9 +110,11 @@ export function gateway(env) {
       const redirect = o.origin + "/tracking/";
       const f = {
         mode: "payment",
-        "payment_method_types[0]": "card",
+        "allowed_payment_method_types[0]": "card",
         client_reference_id: o.id,
         "metadata[order]": o.id,
+        "payment_intent_data[metadata][order]": o.id,
+        "payment_intent_data[description]": "NevaRed " + o.id + " · " + o.batch,
         customer_email: o.email,
         success_url: redirect + "?result=return",
         cancel_url: redirect,
@@ -74,6 +132,35 @@ export function gateway(env) {
       });
       return request("checkout/sessions", f, "checkout-" + o.id);
     },
+    async findSession(o) {
+      const params = new URLSearchParams({
+        "created[gte]": Math.floor(o.accepted / 1000) - 300,
+        "created[lte]": o.expires + 300,
+        limit: 100,
+      });
+      const res = await request("checkout/sessions?" + params);
+      const matches = res.data.filter(
+        (s) => s.client_reference_id === o.id || s.metadata?.order === o.id,
+      );
+      if (
+        res.has_more !== false ||
+        matches.length > 1 ||
+        matches.some(
+          (s) => s.client_reference_id !== o.id || s.metadata?.order !== o.id,
+        )
+      )
+        throw Error("Review sessions manually");
+      return matches[0];
+    },
+    async refundedOrPending(intent) {
+      const res = await request(
+        "refunds?payment_intent=" + encodeURIComponent(intent) + "&limit=100",
+      );
+      return (
+        res.has_more ||
+        res.data.some((r) => !["failed", "canceled"].includes(r.status))
+      );
+    },
     session: (id) => request("checkout/sessions/" + encodeURIComponent(id)),
     expire: (id) =>
       request(
@@ -87,6 +174,15 @@ export function gateway(env) {
         { payment_intent: o.intent, amount: o.total, "metadata[order]": o.id },
         "refund-" + o.id,
       ),
+    async findRefund(o) {
+      const res = await request(
+        "refunds?payment_intent=" + encodeURIComponent(o.intent) + "&limit=100",
+      );
+      const matches = res.data.filter(
+        (r) => r.metadata?.order === o.id && r.amount === o.total,
+      );
+      return !res.has_more && matches.length === 1 ? matches[0] : null;
+    },
     refundState: (id) => request("refunds/" + encodeURIComponent(id)),
     async mail({ recipient, subject, body }) {
       if (
@@ -95,7 +191,8 @@ export function gateway(env) {
         (!live && recipient !== env.TEST_INBOX)
       )
         throw Error("Mail disabled");
-      const r = await fetch("https://cpaas.zoho.com/v1.1/email", {
+      const r = await send("https://cpaas.zoho.com/v1.1/email", {
+        redirect: "manual",
         method: "POST",
         signal: AbortSignal.timeout(10000),
         headers: {

@@ -9,13 +9,15 @@ See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). V3 is live for
 - [x] Implement admin, customer status, provisioning controls, Stripe and mail adapters, maintenance job source, functional tests, noindex and nonidentifying event hooks.
 - [x] Review the private product evidence and competitor sites, check mobile layouts and provide the launch and rollback runbook.
 
+- [x] Verify [Stripe sandbox Checkout and both refunds](STRIPE-SETUP.md), signed redelivery, cancellation, price enforcement and D1 reconciliation.
+
 ## Before opening sales
 
 - [ ] Owner to accept visual treatment, contact mailbox, legal seller name and address, payment and return terms. Approve each final SKU, colors, capacities, packs, warranty scope, licenses, compatible readers, software access and fulfillment process in writing. No other models or accessories enabled by default.
 - [ ] Verify US product safety and radio documentation for actual shipping revisions. Confirm battery test summaries, packaging, markings, training, domestic and import lanes, freight quotes and returns. Complete sample testing and inspect in the US.
 - [ ] Confirm tax registrations and address-based amounts, business opportunity and earnings disclosures, draft policies, record retention and privacy obligations with qualified advisers. Assess whether software is ready for each promised service.
 - [ ] Confirm February 2027 feasibility, carrier disruptions, US receiving time, firm cutoff, capacity, dispatch windows and exception handling. Avoid treating a target month as a shipping promise.
-- [ ] Configure and test Stripe sandbox transactions and signed delivery, Zoho verified sending, authorized inbox receipt, bounces and retries. Approve any paid account or email DNS request first.
+- [ ] Complete Stripe activation and preorder review, then verify Zoho sending, authorized inbox receipt, bounces and retries. Approve any paid account or email DNS request first.
 - [ ] Review the dedicated production database and credentials, least privilege and MFA, supervised reconciliation schedule, failed-job alerts, encrypted exports, restore exercise, load and security review. Verify on physical mobile devices and with assistive technology.
 - [x] Release V3 in manual quote mode and verify production tracking with payments closed.
 - [ ] Separately approve any controlled transaction and subsequent activation for eligible reviewed quotes. Continue to require approval before marketing or indexing.

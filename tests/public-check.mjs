@@ -45,7 +45,7 @@ mkdirSync("test-results", { recursive: true });
 try {
   if (
     remote &&
-    origin === "https://v3.nevared.pages.dev" &&
+    ["https://v3.nevared.pages.dev", "https://main.nevared.pages.dev"].includes(origin) &&
     process.env.REVIEW === "1"
   ) {
     const login = await ctx.request.post(origin + "/unlock", {

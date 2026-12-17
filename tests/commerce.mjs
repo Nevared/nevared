@@ -48,6 +48,7 @@ async function fixture(cap = 1) {
       });
     },
     session: (id) => sessions[id],
+    findSession: (o) => sessions["cs_test_" + o.id],
     expire: (id) => Object.assign(sessions[id], { status: "expired" }),
     refund: (o) => {
       calls.refund++;
@@ -469,4 +470,339 @@ test("public certificate challenge bypass is limited to recognized domains and t
     );
   }
   assert.equal((await request("https://nevared.pages.dev")).status, 403);
+});
+
+test("lost form response replays a single private request while changed content conflicts", async () => {
+  const { a } = await fixture();
+  const payload = { ...order, nonce: "9".repeat(48) };
+  const [one, two] = await Promise.all([
+    a.request(payload),
+    a.request(payload),
+  ]);
+  assert.deepEqual(one, two);
+  assert.equal((await a.list()).orders.length, 1);
+  assert.equal((await a.list()).outbox.waiting, 1);
+  await assert.rejects(
+    a.request({ ...payload, email: "other@example.invalid" }),
+    { status: 409 },
+  );
+  await assert.rejects(a.request({ ...payload, nonce: "short" }));
+  assert.equal((await a.status(one.key)).id, one.id);
+});
+test("batch revisions invalidate unpaid quotes, accepted terms and totals survive support and delay", async () => {
+  const { a, batch, setup, pay, quote } = await fixture();
+  const stale = await quote();
+  await setup({ ...batch, capacity: { 8: 2 } });
+  assert.equal((await a.status(stale.key)).pay, false);
+  const x = await quote();
+  await pay(x);
+  const paid = await a.status(x.key);
+  await a.admin({
+    action: "reply",
+    id: x.id,
+    version: paid.version,
+    reply: "Shipping update",
+  });
+  const row = (await a.list()).orders.find((o) => o.id === x.id);
+  assert.equal(row.quoteTerms, "Reviewed test kit");
+  assert.equal(row.reply, "Shipping update");
+  assert.equal(row.agreement.description, row.quoteTerms);
+  assert.equal(row.agreement.total, 87900);
+  assert.equal(row.agreement.end, batch.end);
+  assert.equal(row.agreement.mode, "test");
+  await assert.rejects(
+    a.customer({ key: x.key, action: "cancel", version: paid.version }),
+    { status: 409 },
+  );
+});
+test("lost checkout response reconciles without issuing a second session or consuming a second unit", async () => {
+  const { a, quote, provider, env, calls } = await fixture();
+  const x = await quote(),
+    create = provider.create;
+  provider.create = async (o) => {
+    await create(o);
+    throw Error("timeout");
+  };
+  await assert.rejects(a.checkout(x.key, x.version, true), /timeout/);
+  env.DB.prepare(
+    "UPDATE records SET data=json_set(data,'$.expires',?) WHERE id=?",
+  )
+    .bind(Math.floor(Date.now() / 1000) + 600, x.id)
+    .run();
+  assert.deepEqual((await a.sweep()).errors, []);
+  const pending = await a.status(x.key);
+  assert.equal(pending.status, "pending");
+  const link = await a.customer({
+    key: x.key,
+    version: pending.version,
+    action: "resume",
+  });
+  assert.equal(link.url, "https://checkout.stripe.com/test");
+  assert.equal(calls.create, 1);
+  assert.equal((await a.settings()).batches[order.batch].used[8], 1);
+});
+test("signed settlement can arrive while checkout creation response is pending", async () => {
+  const { a, quote, provider, signed } = await fixture();
+  const x = await quote(),
+    create = provider.create;
+  provider.create = async (o) => {
+    const s = await create(o);
+    await signed({
+      ...s,
+      metadata: { order: o.id },
+      payment_status: "paid",
+      status: "complete",
+      payment_intent: "pi_early",
+    });
+    return s;
+  };
+  await assert.rejects(a.checkout(x.key, x.version, true), { status: 409 });
+  assert.equal((await a.status(x.key)).status, "paid");
+});
+test("external refunds reconcile by payment intent without livemode on the Refund object", async () => {
+  for (const partial of [false, true]) {
+    const { a, quote, pay, signed, provider } = await fixture();
+    const x = await quote(),
+      s = await pay(x);
+    const r = {
+      id: "re_manual",
+      currency: "usd",
+      payment_intent: s.payment_intent,
+      amount: partial ? 100 : x.total,
+      status: "succeeded",
+    };
+    provider.refundState = () => r;
+    await signed(r, "evt_ref", 0, "refund.created");
+    await signed(r, "evt_ref", 0, "refund.created");
+    const row = await a.status(x.key);
+    assert.equal(row.status, partial ? "refund_review" : "refunded");
+    assert.equal(
+      (await a.settings()).batches[order.batch].used[8],
+      partial ? 1 : 0,
+    );
+    await assert.rejects(
+      a.admin({
+        action: "ship",
+        id: x.id,
+        version: row.version,
+        tracking: "TEST",
+      }),
+    );
+  }
+});
+test("an uncertain refund outside the replay window is looked up, never automatically reissued", async () => {
+  const { a, quote, pay, provider, env } = await fixture();
+  const q = await quote(),
+    s = await pay(q);
+  let issued = 0;
+  provider.refund = () => {
+    issued++;
+    throw Error("offline");
+  };
+  await assert.rejects(a.customer({ key: q.key, action: "cancel" }), /offline/);
+  env.DB.prepare(
+    "UPDATE records SET data=json_set(data,'$.refundRequested',?) WHERE id=?",
+  )
+    .bind(Date.now() - 86400000, q.id)
+    .run();
+  provider.findRefund = () => ({
+    id: "re_once",
+    payment_intent: s.payment_intent,
+    amount: q.total,
+    currency: "usd",
+    status: "succeeded",
+  });
+  await a.sweep();
+  assert.equal(issued, 1);
+  assert.equal((await a.status(q.key)).status, "refunded");
+});
+test("message claim excludes parallel sends and exhausted retries need an explicit verification", async () => {
+  const { a, env, provider } = await fixture();
+  await a.request(order);
+  let deliveries = 0;
+  provider.mail = async () => {
+    deliveries++;
+  };
+  await Promise.all([a.flush(), a.flush()]);
+  assert.equal(deliveries, 1);
+  await a.request(order);
+  env.DB.prepare("UPDATE outbox SET tries=8,due=0").run();
+  const [bad] = (await a.list()).deliveryIssues;
+  assert(!Object.hasOwn(bad, "body"));
+  env.MAIL_KEY = "mock";
+  env.MAIL_FROM = "sender@example.invalid";
+  const retry = { action: "retryMail", mailId: bad.id };
+  await assert.rejects(a.admin(retry));
+  await a.admin({ ...retry, verified: true });
+  await a.flush();
+  assert.equal(deliveries, 2);
+});
+test("processor diagnostics exclude arbitrary messages, codes and parameters", async () => {
+  const g = gateway({ STRIPE_KEY: "sk_test_example" }, async () =>
+    Response.json(
+      {
+        error: {
+          message: "private value",
+          param: "private parameter",
+          code: "private code",
+          type: "invalid_request_error",
+        },
+      },
+      { status: 400 },
+    ),
+  );
+  await assert.rejects(
+    g.session("cs_test_example"),
+    (e) =>
+      e.diagnostic === "Stripe 400 · invalid_request_error" &&
+      !e.message.includes("private"),
+  );
+});
+test("provider encodes USD totals, metadata, exact redirects, refund keys and sandbox mail scope", async () => {
+  const calls = [];
+  const g = gateway(
+    {
+      STRIPE_KEY: "sk_test_example",
+      MAIL_KEY: "fixture",
+      MAIL_FROM: "store@example.invalid",
+      TEST_INBOX: order.email,
+    },
+    async (url, req) => {
+      calls.push({ url, ...req });
+      return Response.json({});
+    },
+  );
+  const o = {
+    id: "NR-TEST",
+    email: order.email,
+    batch: order.batch,
+    origin: home,
+    lines: [{ qty: 2, price: 84900, name: "Eight" }],
+    shipping: 2500,
+    tax: 1020,
+    expires: 42000,
+    intent: "pi_demo",
+    total: 173320,
+  };
+  await g.create(o);
+  await g.refund(o);
+  await g.mail({ recipient: order.email, subject: "Demo", body: "Received" });
+  assert.equal(calls[0].headers["Stripe-Version"], "2026-11-18.endive");
+  assert.equal(calls[0].body.get("allowed_payment_method_types[0]"), "card");
+  assert.equal(calls[0].body.has("payment_method_types[0]"), false);
+  assert.equal(calls[0].body.get("line_items[0][quantity]"), "2");
+  assert.equal(
+    calls[0].body.get("line_items[2][price_data][unit_amount]"),
+    "1020",
+  );
+  assert.equal(calls[0].body.get("payment_intent_data[metadata][order]"), o.id);
+  assert.equal(
+    calls[0].body.get("success_url"),
+    home + "/tracking/?result=return",
+  );
+  assert.equal(
+    calls[0].headers["Content-Type"],
+    "application/x-www-form-urlencoded",
+  );
+  assert.equal(calls[0].headers["Idempotency-Key"], "checkout-NR-TEST");
+  assert.equal(calls[1].headers["Idempotency-Key"], "refund-NR-TEST");
+  assert.equal(calls[1].body.get("amount"), "173320");
+  assert.equal(JSON.parse(calls[2].body).track_clicks, false);
+  assert.deepEqual(
+    calls.map((c) => c.redirect),
+    ["manual", "manual", "manual"],
+  );
+});
+test("Stripe requests never forward credentials on redirects", async () => {
+  let calls = 0;
+  const g = gateway({ STRIPE_KEY: "sk_test_example" }, async (url, options) => {
+    calls++;
+    assert.equal(options.redirect, "manual");
+    return Response.redirect("https://example.invalid", 307);
+  });
+  await assert.rejects(
+    g.session("cs_test_example"),
+    (e) => e.diagnostic === "Stripe 307 · rejected",
+  );
+  assert.equal(calls, 1);
+});
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+test("SQLite backup, additive schema migration and restore retain quotes, settings and access", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "nevared-practice-"));
+  let db = localDb(join(dir, "before.db"));
+  try {
+    const a = await engine({ DB: db }, home);
+    const x = await a.request(order);
+    // Remove only the marker in this temporary fixture to exercise the upgrade path.
+    db.prepare("DROP TABLE commerce_schema_1").run();
+    db.prepare("VACUUM INTO ?").bind(join(dir, "restore.db")).run();
+    db.close();
+    db = localDb(join(dir, "restore.db"));
+    const restored = await engine({ DB: db }, home);
+    assert.equal((await restored.status(x.key)).id, x.id);
+    assert.equal((await restored.settings()).mode, "closed");
+    assert.equal((await restored.list()).outbox.waiting, 1);
+    assert.deepEqual(
+      db.prepare("PRAGMA integrity_check").first().integrity_check,
+      "ok",
+    );
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("production and preview stay isolated if environment configuration is missing", async () => {
+  const r = await handle(
+    new Request("https://nevared.com/"),
+    {},
+    () => new Response("no"),
+  );
+  assert.equal(r.status, 503);
+  const unauthorized = await handle(
+    new Request("https://main.nevared.pages.dev/"),
+    { STAGE: "production" },
+    () => new Response("no"),
+  );
+  assert.equal(unauthorized.status, 403);
+});
+
+test("rejected test Checkout releases its hold once after expiry and a complete lookup", async () => {
+  const { a, quote, provider, env } = await fixture();
+  const x = await quote();
+  provider.create = async () => {
+    throw Error("rejected");
+  };
+  await assert.rejects(a.checkout(x.key, x.version, true), /rejected/);
+  env.DB.prepare(
+    "UPDATE records SET data=json_set(data,'$.expires',?) WHERE id=?",
+  )
+    .bind(Math.floor(Date.now() / 1000) - 601, x.id)
+    .run();
+  provider.findSession = async () => {
+    throw Error("incomplete lookup");
+  };
+  assert.equal((await a.sweep()).errors.length, 1);
+  assert.equal((await a.settings()).batches[order.batch].used[8], 1);
+  provider.findSession = async () => undefined;
+  await a.sweep();
+  await a.sweep();
+  assert.equal((await a.status(x.key)).status, "expired");
+  assert.equal((await a.settings()).batches[order.batch].used[8], 0);
+});
+test("incomplete or conflicting Stripe lists never prove a session absent", async () => {
+  for (const response of [
+    { data: [], has_more: true },
+    { data: [] },
+    { data: [{ client_reference_id: "NR-X" }], has_more: false },
+  ]) {
+    const g = gateway({ STRIPE_KEY: "sk_test_example" }, async () =>
+      Response.json(response),
+    );
+    await assert.rejects(
+      g.findSession({ id: "NR-X", accepted: 1000000, expires: 2000 }),
+      /Review sessions/,
+    );
+  }
 });

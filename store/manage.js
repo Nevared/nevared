@@ -63,11 +63,18 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
  )}</div>
  <div><h2>Accessories</h2><p>Use zero to disable. Approve compatibility and freight individually.</p>${skus.map((k) => submit("accessory", "Save price", `<input type="hidden" name="sku" value="${k}">` + cents("cents", names[k] + " · unit cents", c.accessories[k] || 0))).join("")}</div></div>`;
   }
+  function deliveries() {
+    if (!data.deliveryIssues?.length) return "";
+    return `<details><summary>Delivery issues · ${data.deliveryIssues.length} shown</summary>${data.deliveryIssues.map((m) => `<p>${esc(m.subject)} · ${m.tries} attempts</p>${m.tries >= 8 ? `<button class="plain" data-action="retryMail" data-mail="${esc(m.id)}" ${m.due > Date.now() ? "disabled" : ""}>Retry verified unsent message</button>` : `<small>Retry after ${esc(new Date(m.due).toLocaleString())}</small>`}`).join("")}</details>`;
+  }
   function record(o) {
     const order = o.kind === "order";
     return `<article class="panel record" data-id="${o.id}"><small>${o.id} · ${esc(o.kind)} · ${esc(o.status)} · ${new Date(o.created).toLocaleString()}</small><h2>${esc(o.name)}</h2><p>${esc(o.email)}<br>${esc([o.street, o.city, o.state, o.zip, o.country].filter(Boolean).join(", "))}</p>
  <p>${esc(o.message)}</p>${order ? `<b>${o.batch} · ${o.lines.map((l) => l.qty + " × " + esc(l.name)).join(", ")}</b>` : ""}
  ${o.total != null ? `<p>${dollars(o.total / 100)} total · Dispatch ${o.start} to ${o.end}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
+ ${o.quoteTerms ? `<p><b>Approved kit</b> · ${esc(o.quoteTerms)}<br>Shipping ${dollars(o.shipping / 100)} · Tax ${dollars(o.tax / 100)}</p>` : ""}
+ ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
+ ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
  ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
  ${
    order && ["received", "quoted"].includes(o.status)
@@ -93,7 +100,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
            input(
              "reply",
              "Confirmed kit, coverage and delivery terms",
-             o.reply,
+             o.quoteTerms,
            ) +
            '<label class="consent"><input type="checkbox" name="reviewed" required>Kit, compatibility, rate, tax, dispatch and destination verified</label>',
        )}</details>`
@@ -106,7 +113,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   }
   function draw() {
     const c = data.settings;
-    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p><div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
+    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
     const body = $("#adminBody");
     if (view === "Batches") body.innerHTML = batches(c);
     else if (view === "Customers") {
@@ -190,6 +197,15 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
     }
     const action = el.dataset.action;
     if (!action) return;
+    if (action === "retryMail") {
+      if (
+        confirm(
+          "Have you confirmed with the provider that this message was never delivered?",
+        )
+      )
+        send({ action, mailId: el.dataset.mail, verified: true });
+      return;
+    }
     if (action === "more") return send({ action: "list", cursor: data.cursor });
     if (
       action === "cancel" &&

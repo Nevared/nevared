@@ -1,5 +1,5 @@
 import { engine, Input } from "./engine.js";
-import { hash } from "./providers.js";
+import { hash, ProcessorError } from "./providers.js";
 import staging from "./staging.js";
 const json = (data, status = 200) =>
   Response.json(data, {
@@ -22,6 +22,7 @@ export async function handle(
   next,
   waitUntil = () => {},
   local = false,
+  localProvider,
 ) {
   const url = new URL(req.url),
     path = url.pathname,
@@ -41,6 +42,12 @@ export async function handle(
       /^\/\.well-known\/acme-challenge\/[a-zA-Z0-9_-]+$/.test(path)
     )
       return next();
+    if (
+      !local &&
+      ["nevared.com", "www.nevared.com"].includes(url.hostname) &&
+      env.STAGE !== "production"
+    )
+      return json({ error: "Production configuration unavailable." }, 503);
     if (!local && !production) {
       if (env.STAGE === "production")
         return json({ error: "Unavailable" }, 403);
@@ -128,9 +135,10 @@ export async function handle(
       ))
     )
       return json({ error: "Unauthorized." }, 401);
-    const api = await engine(env, origin);
+    const api = await engine(env, origin, local ? localProvider : undefined);
     if (webhook) {
       await api.webhook(raw, req.headers.get("stripe-signature") || "");
+      if (env.MAIL_KEY) waitUntil(api.flush());
       return json({ received: true });
     }
     if (cron) return json(await api.sweep());
@@ -167,13 +175,19 @@ export async function handle(
       result = await api.list(data.cursor);
       if (outcome?.errors) result.errors = outcome.errors;
     }
-    if (env.MAIL_KEY && ["request", "customer", "manage"].includes(route))
+    if (
+      env.MAIL_KEY &&
+      ["request", "customer", "manage"].includes(route) &&
+      data.action !== "sweep"
+    )
       waitUntil(api.flush());
     return json(result);
   } catch (e) {
     if (e instanceof SyntaxError)
       return json({ error: "Invalid format." }, 400);
     if (e instanceof Input) return json({ error: e.message }, e.status);
+    if (e instanceof ProcessorError && !production && path === "/api/manage")
+      return json({ error: e.diagnostic }, 502);
     if (local) console.error(e);
     return json(
       {

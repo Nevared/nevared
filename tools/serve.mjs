@@ -14,8 +14,8 @@ const mime = {
   ".woff2": "font/woff2",
   ".xml": "application/xml",
 };
-export function preview(dir = "dist", file = ":memory:", managerDigest) {
-  const db = localDb(file);
+export function preview(dir = "dist", file = ":memory:", managerDigest, lab) {
+  const db = lab?.db || localDb(file);
   const headers = Object.fromEntries(
     fs
       .readFileSync("public/_headers", "utf8")
@@ -30,6 +30,8 @@ export function preview(dir = "dist", file = ":memory:", managerDigest) {
   return http
     .createServer(async (req, res) => {
       const host = "127.0.0.1:" + req.socket.localPort;
+      if (lab && req.headers.host === host && (await lab.route(req, res, host)))
+        return;
       if (
         req.headers.host === host &&
         req.url.startsWith("/api/") &&
@@ -43,11 +45,13 @@ export function preview(dir = "dist", file = ":memory:", managerDigest) {
         });
         const r = await handle(
           request,
-          { DB: db, PREVIEW_ADMIN_DIGEST: managerDigest },
+          lab?.env || { DB: db, PREVIEW_ADMIN_DIGEST: managerDigest },
           null,
-          undefined,
+          lab?.waitUntil,
           true,
+          lab?.provider,
         );
+        if (lab && (await lab.redirect(req, r, res, host))) return;
         res.writeHead(r.status, Object.fromEntries(r.headers));
         return res.end(await r.text());
       }
