@@ -54,7 +54,7 @@ export const extras = {
   reader: "Payment hardware",
   custom: "Custom configuration",
 };
-export const policies = "2026-12-v3";
+export const policies = "2026-12-17-policies";
 export const contact = {
   email: "cristian@nevared.com",
   phone: "+1 (786) 493-4396",

@@ -44,8 +44,9 @@ export async function practice(port = 0) {
     PREVIEW_ADMIN_DIGEST: await hash(manager),
     STRIPE_KEY: "sk_test_fixture",
     WEBHOOK_SECRET: "whsec_" + random(),
-    MAIL_KEY: "local-fixture",
-    MAIL_FROM: "store@example.invalid",
+    MAIL_MODE: "test",
+    MAIL_KEY: "re_local_fixture",
+    MAIL_FROM: "orders@notify.nevared.com",
     TEST_INBOX: inbox,
   };
   const { provider, sessions, messages, complete } = practiceProvider(env);
