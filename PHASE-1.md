@@ -37,7 +37,7 @@ Local logs live under `.local/phase1/` in verify.log, cloud-files.log, cloud-bro
 
 Follow [the launch guide](V3-LAUNCH.md) and the [single checklist](REMAINING_TASKS.md). The readiness checks below are still outstanding.
 
-- [Hosted Stripe sandbox checkout and refund evidence](STRIPE-SETUP.md) was verified December 16. Before launch, repeat the customer refund confirmation in Chrome and test additional scenarios including authentication, delayed delivery, external refunds and payout reconciliation. Live approval is outstanding.
+- [Hosted Stripe sandbox checkout and refund evidence](STRIPE-SETUP.md) was verified December 16. A second refund was confirmed through Chrome. Before launch, test additional scenarios including authentication, delayed delivery, external refunds and payout reconciliation. Live approval is outstanding.
 - Configure a verified transactional sender in an isolated test environment with one authorized inbox. Keep old synthetic messages out of that database. The sender and notification queue are implemented. Actual acceptance, inbox delivery, authentication, bounce handling and retry after a real provider failure are unverified. Never paste credentials into chat or the repository.
 - Keep freight and tax under manual review with a recorded basis per destination. No carrier or automatic tax integration is assumed. Free shipping remains unapproved.
 - Verify the protected scheduled Worker, failures and backlog alerts, restore drill on separate D1, production key custody and access, rate limits, retention, and reviews on physical phones. Resolve the commercial gates before requesting any authorization to charge.

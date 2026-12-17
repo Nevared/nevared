@@ -11,18 +11,18 @@ The records below use the last five characters of the order reference. The amoun
 | Test | Verified result |
 | --- | --- |
 | 155D5 · NevaRed 8 | $849 USD succeeded, then Stripe showed Refunded for the full amount. Manager and customer tracking showed the refund. D1 recorded one confirmation, one refund and one eight-slot release. |
-| 5E613 · NevaRed 4 | $699 USD succeeded and appears paid in the manager. |
+| 5E613 · NevaRed 4 | $699 USD succeeded. Keep order preserved paid status. Confirm $699 refund completed in the browser. Stripe, customer tracking and the D1 manager API verified the full refund. |
 | 19ECC · one of each | Separate $699 and $849 line items. $1,548 USD succeeded. One confirmation, one allocation of each SKU after manually resending the completion event. |
 | C2D71 · decline | Stripe showed Failed for $699 and displayed the decline. No paid transition. Expiring the unpaid session restored the hold. |
 | 27CCE · back link | Stripe returned to /tracking/ without the success query. The $849 order remained unpaid and resumable. Explicit cancellation expired the session and released its hold. |
 | Tampering and duplicate requests | One-cent totals, EUR and a substituted cart did not change server-calculated USD amounts. Repeat checkout on an accepted quote returned HTTP 409. The 12-slot order 8F875 was blocked from checkout and then cancelled. |
 | Redirect and confirmation | All three successful hosted payments returned to /tracking/?result=return and showed Payment confirmed. The server verifies a signed event or authenticated session before confirming any payment. |
-| Signed event delivery | Stripe recorded eight HTTP 200 deliveries. Three completions, one manual redelivery for 19ECC, two expirations, refund.created and refund.updated. An unsigned request returned 401. |
+| Signed event delivery | Stripe recorded ten HTTP 200 deliveries. Three completions, one manual redelivery for 19ECC, two expirations and two pairs of refund.created and refund.updated. An unsigned request returned 401. |
 | Earlier failed attempt 7C13F | The original request failed before a session was created. After expiry and a complete Stripe list lookup, the sandbox hold was released. No payment or refund was recorded. |
 
-Chrome stalled at the customer refund confirmation dialog. After verifying the order was still paid with no refund pending, the same authenticated customer cancellation endpoint was called directly for the test order. A separate tracking page verified the result. The uninterrupted browser confirmation path still needs a repeat test. A stale dialog can be dismissed.
+Chrome stalled at the customer refund confirmation dialog. After verifying the order was still paid with no refund pending, the same authenticated customer cancellation endpoint was called directly for the test order. A separate tracking page verified the result. The revised tracking page now shows the exact amount inline and defaults to Keep order. The $699 test verified this path from start to finish through the browser.
 
-At close, both public and preview modes were closed. The preview batch was disabled. The two successful, unrefunded test orders remain for inspection and account for two 4-slot units and one 8-slot unit in staging only. No open or creating test session remains. No fulfillment, transactional email or payout was tested.
+At close, both public and preview modes were closed. The preview batch was disabled. The mixed cart remains paid in the sandbox for inspection, with exactly one unit of each size allocated in staging only. No open or creating test session remains. No fulfillment, transactional email or payout was tested.
 
 ## Configuration and repeat tests
 

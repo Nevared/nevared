@@ -23,7 +23,7 @@ Updated December 16, 2026. This is the single working backlog. Prior handoffs re
 
 ### Open gates before any live payment
 
-- [ ] Complete Stripe activation and preorder review, repeat the browser refund confirmation, and complete Zoho inbox acceptance tests. Record provider evidence with secret values and customer data removed. Verify actual shipping and refund messages, retries and bounces.
+- [ ] Complete Stripe activation, preorder review and Zoho inbox acceptance tests. Record provider evidence with secret values and customer data removed. Verify actual shipping and refund messages, retries and bounces.
 - [ ] Verify scheduler execution, failed-job monitoring, incident response, D1 recovery, encrypted backups, customer retention rules and owner access controls. Test peak concurrency, browser accessibility and physical devices.
 - [ ] Inspect the sample and confirm kit contents, US reader and carrier compatibility, warranty, branding and resale rights, firmware, safety evidence, transport documentation, storage and return procedure. Preserve the private evidence packet.
 - [ ] Confirm supplier capacity, import lanes, US receiving and inspection time, domestic rates and any free ground eligibility. Approve order cutoff and a defensible dispatch window. February is a target only.
