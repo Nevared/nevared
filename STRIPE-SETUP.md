@@ -1,43 +1,41 @@
-# NevaRed equipment checkout • Stripe acceptance record
+# NevaRed equipment payments
 
-December 15, 2026 · [Dashboard](https://dashboard.stripe.com/) · [Protected store](https://v3.nevared.pages.dev/) · [Preview manager](https://v3.nevared.pages.dev/manage/)
+December 16, 2026 (US Eastern) · [Stripe test payments](https://dashboard.stripe.com/test/payments) · [Preview manager](https://v3.nevared.pages.dev/manage/) · [Launch runbook](V3-LAUNCH.md)
 
-## Setup status
+**Stripe-hosted sandbox payments passed. Live checkout remains disabled.** The NevaRed account and its separate sandbox exist. Stripe's setup guide still marked email verification and Activate Payments as not started. There is no evidence of live approval, payout eligibility or account-specific preorder clearance. No money moved. No paid service, subscription, automatic tax, banking or rental payment product was added.
 
-- V3 storefront and manager returned HTTP 200 after separate access checks. Preview is closed with February 2027 disabled. Production returned closed, with no dispatch window. Keep production unchanged.
-- The deployed preview webhook rejected an unsigned POST with HTTP 401. This proves reachability and rejection only. A signed Stripe event and Dashboard delivery receipt are outstanding.
-- Existing provider code builds single-payment USD card sessions with server-side prices, quantities and reviewed freight and tax. The reference and payment metadata identify the order. There is no subscription or rental fee. Only 4 and 8 are eligible station sizes. Inspect the actual hosted line items before accepting any test result.
-- Stripe Dashboard identified NevaRed sandbox (NevaRed). Online payments selected. No banking, recurring payments, automatic tax or invoicing added. The setup guide showed email verification and Activate Payments as Not Started.
-- Stripe Workbench confirmed **nevared-v3-sandbox** active for seven account snapshot events on API version 2026-11-18.endive. Cloudflare showed both variables encrypted in Preview with D1 bound to nevared-v3-staging. The sandbox has its own test key. No production settings changed.
-- Local rehearsal results do not count toward the checklist below.
+## Evidence from Stripe and NevaRed
 
-## Stripe sandbox only
+The records below use the last five characters of the order reference. The amounts exclude freight and tax for these fictional tests only. The February 15–28 dispatch window and January 20 cutoff were fixtures, not commitments. Stripe used its [official test payment methods](https://docs.stripe.com/testing) on checkout.stripe.com. The customer tracking page, Stripe Dashboard, staging manager and D1-backed management API were checked.
 
-1. Sign in to the intended NevaRed account and confirm the sandbox indicator. Use an isolated [sandbox](https://docs.stripe.com/sandboxes). Identity, banking, ownership declarations and agreements belong to the account owner. Avoid live activation.
-2. In Workbench create a snapshot webhook destination for the account at `https://v3.nevared.pages.dev/api/webhook`. Select `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `refund.created`, `refund.updated` and `refund.failed`. Do not substitute a local listener secret.
-3. Store the matching sandbox API credential in `STRIPE_KEY` and the destination signing secret in `WEBHOOK_SECRET` as encrypted Cloudflare Pages **Preview** secrets only. The current provider expects the standard test secret. Preview bindings can be shared by branches, so keep Git access restricted and use an isolated sandbox without live data. Never display credentials in chat, screenshots, build logs or the browser client. Redeploy V3 after configuring.
-4. Configure only fictional February inventory and dispatch dates in the preview manager. Use test mode, preserve the production batch and never enable public payments. Use fictional US destinations, zero shipping and tax for the exact-price fixtures only. Do not interpret these test amounts as shipping or tax policy.
-5. Confirm return to `/tracking/?result=return` and cancellation to `/tracking/`. A return URL alone cannot establish payment. Reconcile signed events and authenticated Stripe status with each matching order, then close preview payments and expire leftover sessions.
+| Test | Verified result |
+| --- | --- |
+| 155D5 · NevaRed 8 | $849 USD succeeded, then Stripe showed Refunded for the full amount. Manager and customer tracking showed the refund. D1 recorded one confirmation, one refund and one eight-slot release. |
+| 5E613 · NevaRed 4 | $699 USD succeeded and appears paid in the manager. |
+| 19ECC · one of each | Separate $699 and $849 line items. $1,548 USD succeeded. One confirmation, one allocation of each SKU after manually resending the completion event. |
+| C2D71 · decline | Stripe showed Failed for $699 and displayed the decline. No paid transition. Expiring the unpaid session restored the hold. |
+| 27CCE · back link | Stripe returned to /tracking/ without the success query. The $849 order remained unpaid and resumable. Explicit cancellation expired the session and released its hold. |
+| Tampering and duplicate requests | One-cent totals, EUR and a substituted cart did not change server-calculated USD amounts. Repeat checkout on an accepted quote returned HTTP 409. The 12-slot order 8F875 was blocked from checkout and then cancelled. |
+| Redirect and confirmation | All three successful hosted payments returned to /tracking/?result=return and showed Payment confirmed. The server verifies a signed event or authenticated session before confirming any payment. |
+| Signed event delivery | Stripe recorded eight HTTP 200 deliveries. Three completions, one manual redelivery for 19ECC, two expirations, refund.created and refund.updated. An unsigned request returned 401. |
+| Earlier failed attempt 7C13F | The original request failed before a session was created. After expiry and a complete Stripe list lookup, the sandbox hold was released. No payment or refund was recorded. |
 
-## Evidence required for completion
+Chrome stalled at the customer refund confirmation dialog. After verifying the order was still paid with no refund pending, the same authenticated customer cancellation endpoint was called directly for the test order. A separate tracking page verified the result. The uninterrupted browser confirmation path still needs a repeat test. A stale dialog can be dismissed.
 
-| Case | Expected result | Status |
-| --- | --- | --- |
-| One 8-slot | $849.00 USD, paid, visible in both dashboards | Pending |
-| One 4-slot | $699.00 USD, paid, visible in both dashboards | Pending |
-| One of each | $1,548.00 USD with quantities and no recurring billing | Pending |
-| [Official test methods](https://docs.stripe.com/testing) | Successful and declined outcomes, no false confirmation | Pending |
-| Cancel and expire | No charge, correct pending/resumable state until expired or explicitly cancelled, release once | Pending |
-| Altered price and larger SKU | Server recomputes amount, quote-only models blocked | Pending |
-| Signed event and duplicate resend | Successful delivery, one paid transition and one allocation | Pending |
-| Full refund | Stripe confirms the full amount, manager and D1 reflect refunded state and one stock release | Pending |
+At close, both public and preview modes were closed. The preview batch was disabled. The two successful, unrefunded test orders remain for inspection and account for two 4-slot units and one 8-slot unit in staging only. No open or creating test session remains. No fulfillment, transactional email or payout was tested.
 
-Record only redacted references, amounts and statuses. Never record session URLs, client secrets, tracking keys or card data.
+## Configuration and repeat tests
 
-## Business review before future activation
+- Cloudflare Pages project nevared uses encrypted STRIPE_KEY and WEBHOOK_SECRET values in **Preview** with nevared-v3-staging. Keep preview builds restricted to trusted code. No Stripe credentials were added to Production or the repository. Rotate keys in Stripe and replace the encrypted values in Cloudflare if needed, then redeploy V3.
+- Workbench destination **nevared-v3-sandbox** is active for account snapshots at https://v3.nevared.pages.dev/api/webhook. Its seven event types are checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, refund.created, refund.updated and refund.failed.
+- Stripe API and webhook version 2026-11-18.endive. The integration creates one-time USD sessions from server prices using allowed_payment_method_types for cards. Stripe may surface wallets and Link options. No recurring equipment billing or software fees are created. The sandbox has the V3 icon and colors. These were saved after the checkout tests.
+- V3 sends explicitly encoded form requests and rejects redirects without forwarding credentials, including on [older Workers compatibility dates](https://developers.cloudflare.com/workers/runtime-apis/request/). Only authenticated preview managers receive fixed error categories. A stale test hold can be released only after the expiry margin and a complete session lookup. Incomplete or ambiguous results require review. Live holds still require reconciliation.
+- To retest, confirm Sandbox and staging D1, use fictional data, create an isolated test batch with adequate capacity for existing allocations, choose test mode and approve a quote. Inspect Transactions, Workbench deliveries, tracking and manager history. Close test mode, expire any open sessions and disable the test batch. Keep credentials, session links and tracking codes out of tickets and commits.
 
-[Stripe’s preorder guidance](https://support.stripe.com/questions/accepting-payments-for-pre-orders) discusses charging near shipment and delayed capture within authorization limits. It also describes custom flows, fulfillment limits and adequate refund funding. A February target does not establish approval for collecting the entire amount months ahead. Confirm the exact lead time, inventory, availability, refund policy and upfront model with Stripe before enabling live payment. Review [business restrictions](https://stripe.com/legal/restricted-businesses) and avoid any implied guaranteed income from equipment ownership.
+## Live activation remains blocked
 
-The owner must verify the actual [account requirements](https://docs.stripe.com/get-started/account/activate), entity, representative, tax and payout details directly with Stripe. Check payments and payouts status, restrictions and any outstanding verification requests. [Initial payout timing](https://docs.stripe.com/payouts) is typically 7–14 days and can vary. Review any [reserve](https://support.stripe.com/questions/view-reserve-status-and-details-in-dashboard) in Balance. No NevaRed-specific payout date, reserve or approval has been confirmed. The equipment checkout is one-time only. No additional recurring service has been purchased.
-
-Production remains independently gated by fulfillment, tax, refund and availability approval, working mail and automation, separate live credentials and explicit owner authorization. See [the activation runbook](V3-LAUNCH.md).
+1. The owner must verify the email and complete [Stripe activation](https://docs.stripe.com/get-started/account/activate) directly, including any requested legal entity, representative, ownership, identity, tax, bank, public support and statement descriptor details. Review and accept any agreements personally. Check the actual payments and payouts status, account notices and [restricted businesses](https://stripe.com/legal/restricted-businesses). No live settings were changed.
+2. [Stripe's preorder guidance](https://support.stripe.com/questions/accepting-payments-for-pre-orders) describes saving a payment method for later, manual capture during a valid authorization window, and custom flows. NevaRed intends to charge the full amount before fulfillment. Confirm the actual lead time, supply, refund funding and terms with Stripe before using that arrangement. A test payment does not establish underwriting approval. [Initial payouts](https://docs.stripe.com/payouts) typically take 7–14 days and may take longer. Check Balance for any [account reserve](https://support.stripe.com/questions/view-reserve-status-and-details-in-dashboard). The exact payout schedule, reserve and restrictions for NevaRed remain unknown.
+3. Obtain owner approval for stock, shipping dates, costs, taxes, cancellation and refund terms. Verify notifications, scheduled reconciliation and recovery procedures. Clear staging test messages from any future delivery workflow. Keep the existing production and staging databases separate.
+4. Only after explicit live authorization, use separate production credentials and a separate live snapshot destination for https://nevared.com/api/webhook. Follow V3-LAUNCH.md for the production approval variables, controlled order and emergency pause. Never reuse sandbox keys or give a staging deployment live credentials.
+5. No additional recurring costs were incurred. Live processing fees depend on the account and payment method. See [Stripe pricing](https://stripe.com/pricing).

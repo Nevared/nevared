@@ -1,6 +1,6 @@
 # Consolidated NevaRed development checklist
 
-Updated December 15, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
+Updated December 16, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
 ## Phase 1 • Equipment ecommerce • Implemented in development, provider and launch checks open
 
@@ -19,9 +19,11 @@ Updated December 15, 2026. This is the single working backlog. Prior handoffs re
 - [x] Limit the customer calculator to processing and software fees. Maintain existing branding and operator demo.
 - [x] Test local backup recovery and migration, exercise browser workflows and verify the deployment in protected Cloudflare staging.
 
+- [x] Verify [Stripe-hosted sandbox equipment checkout, signed webhooks, duplicate delivery, payment status, and a full refund](STRIPE-SETUP.md) against both dashboards.
+
 ### Open gates before any live payment
 
-- [ ] Complete real Stripe sandbox and Zoho inbox acceptance tests. Record provider evidence with secret values and customer data removed. Verify actual shipping and refund messages, retries and bounces.
+- [ ] Complete Stripe activation and preorder review, repeat the browser refund confirmation, and complete Zoho inbox acceptance tests. Record provider evidence with secret values and customer data removed. Verify actual shipping and refund messages, retries and bounces.
 - [ ] Verify scheduler execution, failed-job monitoring, incident response, D1 recovery, encrypted backups, customer retention rules and owner access controls. Test peak concurrency, browser accessibility and physical devices.
 - [ ] Inspect the sample and confirm kit contents, US reader and carrier compatibility, warranty, branding and resale rights, firmware, safety evidence, transport documentation, storage and return procedure. Preserve the private evidence packet.
 - [ ] Confirm supplier capacity, import lanes, US receiving and inspection time, domestic rates and any free ground eligibility. Approve order cutoff and a defensible dispatch window. February is a target only.
