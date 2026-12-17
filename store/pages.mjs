@@ -1,5 +1,6 @@
 import config from "../pricing.json" with { type: "json" };
 import { details, extras, dollars as money, contact } from "./catalog.js";
+import { groups, policies, shippingNotice } from "./policies.mjs";
 const { stations, initialBatch } = config;
 const batch = new Date(initialBatch.month + "-01T12:00Z").toLocaleDateString(
   "en-US",
@@ -17,6 +18,7 @@ const links = {
     about: "About NevaRed",
     software: "Operator software",
     demo: "Try the demo",
+    venues: "Venue agreement",
     calculator: "Revenue calculator",
     contact: "Contact",
   },
@@ -26,14 +28,19 @@ const links = {
     setup: "Installation",
     faq: "FAQs",
     warranty: "Warranty",
+    rentals: "Rental agreement",
+    security: "Security",
+    retention: "Data retention",
   },
   Legal: {
-    terms: "Terms of service",
+    policies: "All policies",
+    terms: "Terms and conditions",
     privacy: "Privacy",
     shipping: "Shipping",
-    preorders: "Preorder & cancellation",
-    refunds: "Refunds",
+    preorders: "Preorder agreement",
+    refunds: "Refunds and cancellations",
     agreement: "Software agreement",
+    earnings: "Earnings disclosure",
   },
 };
 const icon = (d) =>
@@ -97,7 +104,7 @@ const fee = `The software and service fee is ${config.softwarePercent}% of gross
 const calc = `<div class="split panel calc" id="calculator"><form id="estimate"><label>Station model<select name="model">${choices}</select></label>
 ${field("count", "Stations", 1, 1, 100, 1, true)}${field("daily", "Daily rentals per station", 4, 0, 100, 1, true)}${field("charge", "Average charge ($)", 5, 0, 50, 0.01, true)}
 <details><summary>Advanced assumptions</summary>${field("days", "Operating days per month", 30, 1, 31)}${field("percent", "Processing (%)", config.processingPercent, 0, 100, 0.01)}${field("fixed", "Per rental ($)", config.processingCents / 100, 0, 10, 0.01)}</details></form>
-<div class="numbers"><small>Monthly revenue after fees</small><output id="monthly" aria-live="polite"></output><div class="subnums">${[
+<div class="numbers"><small>Monthly revenue after fees</small><p class="note">Hypothetical example. You could lose money. <a href="/earnings/">Earnings disclosure</a></p><output id="monthly" aria-live="polite"></output><div class="subnums">${[
   ["daily", "Daily"],
   ["annual", "Annualized"],
   ["cost", "Equipment"],
@@ -117,11 +124,11 @@ ${field("count", "Stations", 1, 1, 100, 1, true)}${field("daily", "Daily rentals
 const questions = [
   [
     "What do I own?",
-    "You buy the physical station and the equipment listed in your confirmed order. You choose the venue and negotiate any placement fees with its owner. We don’t provide locations or guarantee rentals.",
+    'You buy the physical station and the equipment listed in your confirmed order. You choose the venue and negotiate any placement fees with its owner. We don’t provide locations or guarantee rentals. <a href="/venues/">Venue partnership agreement</a>.',
   ],
   [
     "When will my station ship?",
-    `${batch} is our target batch. We’ll confirm the dispatch window, shipping cost and exact kit before payment. A quote request does not reserve stock.`,
+    `${shippingNotice} ${batch} is our target batch. We’ll confirm the dispatch window, shipping cost and exact kit before payment. A quote request does not reserve stock.`,
   ],
   [
     "Can I set my own rental prices?",
@@ -149,7 +156,7 @@ const operator = `<div class="split operator"><div><div class="kicker">NevaRed O
 const closing = block(
   `<div class="cta"><div><div class="kicker">Find your fit</div><h2>Ready for your first station?</h2></div>${btn("/stations/", "Shop stations")}</div>`,
 );
-const hero = `<section class="hero"><div class="wrap heroGrid"><div class="pitch"><div class="kicker"><i></i> Power bank rental stations</div><h1>Your stations.<br>Your prices.<br><em>Your business.</em></h1><p>Give guests power on the move. Own the equipment, choose your locations and build a rental network at your pace.</p><div class="actions">${btn("/stations/8/", "NevaRed 8 · $" + stations[0].preorder)}<a class="plain" href="/stations/">Shop stations ${arrow}</a></div><small>Preorder price · ${batch} target batch</small></div>
+const hero = `<section class="hero"><div class="wrap heroGrid"><div class="pitch"><div class="kicker"><i></i> Power bank rental stations</div><h1>Your stations.<br>Your prices.<br><em>Your business.</em></h1><p>Give guests power on the move. Own the equipment, choose your locations and build a rental network at your pace.</p><div class="actions">${btn("/stations/8/", "NevaRed 8 · $" + stations[0].preorder)}<a class="plain" href="/stations/">Shop stations ${arrow}</a></div><small>Preorder price · ${batch} target batch<br><a class="shipLink" href="/shipping/">Allow up to 2 months from payment to ship</a></small></div>
 <div class="showcase"><div class="orbit"></div><div class="machine">${img("flagship", "Black eight-slot tabletop station with green docks and tilted touchscreen", true)}</div><div class="caption"><b>NevaRed 8</b><span>08 docks &nbsp; / &nbsp; 10.1″ display</span></div></div></div></section>`;
 const steps = [
   ["rent", "Rent", "Guests review the rate and authorize payment."],
@@ -223,7 +230,8 @@ page(
     head(
       "Station store",
       "Choose your capacity.",
-      "Compare four to 48 slots. The 4 and 8 have preorder pricing. Larger stations require a configuration quote.",
+      "Compare four to 48 slots. The 4 and 8 have preorder pricing. Larger stations require a configuration quote. " +
+        shippingNotice,
     ) +
       cards(stations) +
       faq([
@@ -282,7 +290,7 @@ for (let { slots: s, preorder } of stations) {
     name + " · " + s + "-slot power bank station",
     copy,
     block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p>${copy}</p><div class="price">${money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
-${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? batch + " target batch. Review shipping and availability before payment." : "Select a quantity for a configuration and freight review."}</p>
+${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? batch + " target batch. Review shipping and availability before payment." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
 ${faq([
   [
     "Technical specifications",
@@ -320,7 +328,8 @@ page(
     head(
       "Accessories",
       "Keep your fleet running.",
-      "Choose a pack size or send your station model for a compatibility check. We quote accessories individually.",
+      "Choose a pack size or send your station model for a compatibility check. We quote accessories individually. " +
+        shippingNotice,
     ) +
       `<div class="cards c3">${Object.entries(extras)
         .slice(0, -1)
@@ -336,7 +345,7 @@ page(
   "Replacement power bank",
   "Review the reference battery, connector types and replacement options.",
   block(
-    `<div class="split product">${gallery("bank", "Power bank", ["Black cable side", "Green cable side example", "Green front example"])}<div>${head("Accessories", "Replacement power bank", packText)}<p>6,000 mAh reference pack · 141 × 68 × 17 mm · USB-C, Micro-USB and Lightning. Confirm cable output and color before ordering. Green is a finish example.</p>${quantity("bank", "Add for quote")}<p>Replacement pricing is separate from any non-return charge to a renter. Shipping eligibility depends on lithium battery restrictions.</p>${btn("/accessories/", "Five and ten packs", true)}</div></div>`,
+    `<div class="split product">${gallery("bank", "Power bank", ["Black cable side", "Green cable side example", "Green front example"])}<div>${head("Accessories", "Replacement power bank", packText)}<p>6,000 mAh reference pack · 141 × 68 × 17 mm · USB-C, Micro-USB and Lightning. Confirm cable output and color before ordering. Green is a finish example.</p>${quantity("bank", "Add for quote")}<p>Replacement pricing is separate from any non-return charge to a renter. Shipping eligibility depends on lithium battery restrictions. ${shippingNotice}</p>${btn("/accessories/", "Five and ten packs", true)}</div></div>`,
   ),
   { name: "Replacement power bank", photo: "bank-0" },
 );
@@ -366,7 +375,14 @@ page(
             "NevaRed Protection",
             "Choose a deadline and replacement charge. The guest must agree before the rental starts. A card authorization may expire or fail. This feature is in development and does not guarantee payment or provide insurance.",
           ],
-          ["Platform and service fees", fee],
+          [
+            "Platform and service fees",
+            fee + ' <a href="/agreement/">Software service agreement</a>',
+          ],
+          [
+            "Guest returns and billing",
+            'See the <a href="/rentals/">rental customer agreement</a> for the proposed rental process.',
+          ],
         ]),
     ),
 );
@@ -375,7 +391,7 @@ page(
   "Operator demo",
   "Change sample rental rates and explore a simulated station dashboard.",
   block(
-    `<div class="line"><div class="kicker">Beta concept · Simulated data</div><button class="plain" id="reset">Reset demo</button></div><h1 class="demoTitle">NevaRed Operator</h1><div class="panel demo"><div class="tabs">${["Overview", "Rentals", "Stations", "Pricing", "Locations"].map((t) => `<button>${t}</button>`).join("")}</div><div class="line"><label>Location<select id="location"></select></label><label>Station<select id="device"></select></label></div><div id="demoBody"></div></div>`,
+    `<div class="line"><div class="kicker">Beta concept · Simulated data</div><button class="plain" id="reset">Reset demo</button></div><h1 class="demoTitle">NevaRed Operator</h1><div class="panel demo"><div class="tabs">${["Overview", "Rentals", "Stations", "Pricing", "Locations"].map((t) => `<button>${t}</button>`).join("")}</div><div class="line"><label>Location<select id="location"></select></label><label>Station<select id="device"></select></label></div><div id="demoBody"></div></div><p class="note">All figures are fictional. <a href="/earnings/">Earnings disclosure</a></p>`,
   ),
 );
 const input = (name, label, type = "text", max = 120, extra = "") =>
@@ -390,20 +406,20 @@ const address =
   input("country", "Country code", "text", 2, 'value="US"');
 const form = (id, fields, cta) =>
   `<form class="panel stack" method="post" id="${id}">${fields}<button class="btn" disabled>${cta} ${arrow}</button><div role="status"></div></form>`;
-const terms = `<label class="consent"><input type="checkbox" required name="agree"> <span>I’ve read the <a href="/preorders/">preorder terms</a>, <a href="/privacy/">privacy notice</a> and <a href="/agreement/">software fees</a>. This request is free.</span></label>`;
+const terms = `<label class="consent"><input type="checkbox" required name="agree"> <span>I’ve read the <a href="/terms/">terms and conditions</a>, <a href="/preorders/">preorder agreement</a>, <a href="/refunds/">cancellation policy</a>, <a href="/privacy/">privacy notice</a> and <a href="/agreement/">software fees</a>. This request is free.</span></label>`;
 const cart = `<div id="cart"></div><div id="cartActions" class="actions">${btn("/checkout/", "Review checkout")}${btn("/stations/", "Keep shopping", true)}<button class="plain" id="share">Copy cart link</button></div>`;
 page(
   "cart",
   "Your cart",
   "Review equipment, quantities and quote requests.",
-  block(head("Shop", "Your cart") + cart, "narrow"),
+  block(head("Shop", "Your cart", shippingNotice) + cart, "narrow"),
 );
 page(
   "preorder",
   "Station selection",
   "Save or share a station selection and review your hardware estimate.",
   block(
-    head("Station selection", "Choose your equipment.") +
+    head("Station selection", "Choose your equipment.", shippingNotice) +
       `<form class="panel stack" id="plan"><label>Station<select name="model">${choices}<option value="custom">Custom configuration</option></select></label>${field("units", "Quantity", 1, 1, 999)}<div class="line">Hardware subtotal<output id="total"></output></div><div class="actions"><button class="btn">Add to cart</button><button id="copy" type="button" class="plain">Copy plan link</button></div></form>`,
     "narrow",
   ),
@@ -416,7 +432,8 @@ page(
     head(
       "Guest checkout",
       "Shipping review",
-      "Select a target batch. We’ll review availability, shipping and applicable tax before payment. A request does not reserve stock.",
+      "Select a target batch. A free quote does not reserve stock. " +
+        shippingNotice,
     ) +
       `<div class="split"><div><div id="cart"></div><p>${fee}</p><div id="mode"></div></div>${form("order", guest + address + `<label>Target batch<select name="batch"><option value="${initialBatch.month}">${batch} · Target</option></select></label><label>Configuration or delivery notes<textarea maxlength="1500" name="message"></textarea></label>` + terms, "Request a quote")}</div>`,
   ),
@@ -435,7 +452,8 @@ for (const [route, h, desc] of [
   [
     "bulk",
     "Bulk orders",
-    "Include quantities, venue types, target dates and destination ZIP codes. We’ll review equipment and freight together.",
+    "Include quantities, venue types, target dates and destination ZIP codes. We’ll review equipment and freight together. " +
+      shippingNotice,
   ],
 ]) {
   page(
@@ -511,58 +529,6 @@ const articles = {
     "Before service",
     "Use the instructions supplied with your exact kit. Confirm the processor, test rental and return, and verify the displayed rate, deadline, support contact and refund path. Keep damaged packs out of service.",
   ],
-  terms: [
-    "Terms of service",
-    "Website use",
-    "Product pages show reference configurations. We confirm the kit, destination and terms before accepting a paid order. A request alone creates no purchase or stock reservation.",
-    "Operating a station",
-    'You arrange a suitable location and permissions. We provide no promise of placement, customer traffic, rental activity or earnings. Prices are in US dollars. Review the <a href="/agreement/">software agreement</a> and <a href="/preorders/">preorder policy</a> before purchase.',
-  ],
-  privacy: [
-    "Privacy notice",
-    "What we collect",
-    "Cart items stay in your browser. A shared cart link contains only items and quantities. We store details you submit for quotes, shipping, support and orders. Keep your private order link secure.",
-    "How we use it",
-    'We use order records to respond, prevent abuse, fulfill requests and maintain required records. Cloudflare provides hosting. When enabled, Stripe handles card data and delivery providers receive necessary shipping or message details. No advertising trackers are enabled. Request access, correction or deletion through <a href="/contact/">contact</a>. Legal retention requirements may apply.',
-  ],
-  shipping: [
-    "Shipping policy",
-    "Delivery review",
-    shipping,
-    "Dispatch",
-    "We plan to consolidate orders, inspect and configure equipment in the US, then ship domestically. Your approved quote specifies the dispatch window. Inspect the shipment on arrival and report damage through support. Contact us before returning any battery.",
-  ],
-  preorders: [
-    "Preorders and cancellations",
-    "Before payment",
-    batch +
-      " is a target. Check your final kit, total charges and dispatch dates before checkout. Payment covers the full approved preorder. Capacity is held during checkout.",
-    "Changes to dispatch",
-    'If we cannot ship on time, we’ll provide the revised date and a choice to accept the delay or cancel for a full refund. We require express consent to extend the deadline. Cancel an unshipped preorder from <a href="/tracking/">tracking</a> or contact support.',
-  ],
-  refunds: [
-    "Refund policy",
-    "Unshipped preorders",
-    "A canceled paid preorder is refunded in full to the original payment method. Your order record distinguishes a pending refund from a completed one. Your bank controls posting time.",
-    "After dispatch",
-    "Report defects or delivery issues to support with the order number. We’ll review the written terms and applicable rights, then provide safe return instructions. Do not send lithium batteries without an approved return method.",
-  ],
-  warranty: [
-    "Warranty and support",
-    "Confirm the scope",
-    support.replace(/ <a.*$/, "") +
-      " Request the duration, exclusions, labor and return shipping terms for each component.",
-    "Getting help",
-    "Share your model, purchase reference and a description of the fault. Avoid using damaged or swollen packs. Contact us before returning a unit.",
-  ],
-  agreement: [
-    "Operator software agreement",
-    "Service terms for review",
-    fee +
-      " This fee applies to rentals, not station purchases. No mandatory monthly software subscription is planned.",
-    "Operator responsibilities",
-    "Pricing, station monitoring and protection settings are planned capabilities. Actual availability depends on hardware and payment approval. Display all charges, return rules and deadlines before authorization. Non-return charges require consent and may fail. The demonstration uses fictional data. Review final service terms before activation.",
-  ],
   marketplace: [
     "Marketplace",
     "Future network listings",
@@ -583,3 +549,47 @@ for (let [route, [title, ...sections]] of Object.entries(articles))
       "narrow article",
     ),
   );
+
+const policyList = (routes, current) =>
+  routes
+    .map(
+      (route) =>
+        `<a href="/${route}/"${route === current ? ' aria-current="page"' : ""}>${policies[route][0]}${arrow}</a>`,
+    )
+    .join("");
+page(
+  "policies",
+  "Policies and agreements",
+  "Review equipment orders, shipping, operator agreements and how NevaRed handles your data.",
+  block(
+    head("NevaRed", "Policies and agreements", shippingNotice) +
+      `<div class="policyGroups">${Object.entries(groups)
+        .map(
+          ([group, routes]) =>
+            `<section class="policyList"><h2>${group}</h2>${policyList(routes)}</section>`,
+        )
+        .join("")}</div>`,
+  ),
+);
+for (const [group, routes] of Object.entries(groups)) {
+  for (const route of routes) {
+    const [title, summary, ...sections] = policies[route];
+    page(
+      route,
+      title,
+      summary,
+      block(
+        `<a class="crumb" href="/policies/">← All policies and agreements</a>
+        <div class="policyLayout">
+          <article class="article">
+            ${head("NevaRed · Updated December 17, 2026", title, summary)}
+            ${sections.map(([heading, detail]) => `<h2>${heading}</h2><p>${detail}</p>`).join("")}
+            <h2>Contact NevaRed</h2><div class="direct">${direct}</div>
+          </article>
+          <aside class="policyList" aria-label="Related policies"><h2>${group}</h2>${policyList(routes, route)}</aside>
+        </div>`,
+        "policyPage",
+      ),
+    );
+  }
+}

@@ -933,3 +933,16 @@ test("production sends once for a replayed request and cannot use preview keys",
   await a.flush();
   assert.equal(calls.length, 1);
 });
+
+test("a preorder cannot enter checkout beyond two calendar months", async () => {
+  const { preorderDeadline } = await import("../commerce/shipping.js");
+  assert.equal(preorderDeadline(new Date("2026-12-31")), "2027-02-28");
+  assert.equal(preorderDeadline(new Date("2027-12-30")), "2028-02-29");
+  const { a, batch, quote, setup } = await fixture();
+  await setup({ ...batch, end: day(65) });
+  const far = await quote();
+  assert.equal(far.pay, false);
+  await assert.rejects(a.checkout(far.key, far.version, true));
+  await setup({ ...batch, end: preorderDeadline(new Date()) });
+  assert.equal((await quote()).pay, true);
+});

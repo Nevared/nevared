@@ -11,14 +11,14 @@ export function practiceProvider(env) {
   const send = async (href, { body, headers, method }) => {
     const url = new URL(href),
       path = url.pathname;
-    if (url.hostname === "cpaas.zoho.com" && path === "/v1.1/email") {
+    if (url.hostname === "api.resend.com" && path === "/emails") {
       const message = JSON.parse(body);
       messages.unshift({
-        to: message.to[0].email_address.address,
-        body: message.textbody,
+        to: message.to[0],
+        body: message.text,
         subject: message.subject,
       });
-      return Response.json({ accepted: true });
+      return Response.json({ id: "local-" + random() });
     }
     if (
       url.hostname !== "api.stripe.com" ||

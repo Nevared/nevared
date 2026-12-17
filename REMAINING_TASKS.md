@@ -23,6 +23,8 @@ Updated December 17, 2026. This is the single working backlog. Prior handoffs re
 
 - [x] Release the payment integration in quote-only mode and verify the public manager, tracking, blocked checkout, mobile forms and protected preview. See [release evidence](PROGRESS.md).
 
+- [x] Add the policy directory, twelve linked policies and agreements, and the two-month preorder shipping limit.
+
 ### Open gates before any live payment
 
 - [x] [Transactional email](TRANSACTIONAL-EMAIL.md) delivered nine preview notices and three production messages. Gmail verified SPF, DKIM and DMARC. Checkout remains closed.

@@ -1,6 +1,6 @@
 import config from "./pricing.cjs";
 import { policies } from "../store/catalog.js";
-import { states } from "./shipping.js";
+import { states, preorderDeadline } from "./shipping.js";
 const stations = new Map(
   config.stations.map((s) => [String(s.slots), s.preorder * 100]),
 );
@@ -42,6 +42,7 @@ export function paymentPolicy(env, origin) {
         Date.parse(b.cutoff + "T00:00:00Z") - Date.now() >= 1860000) &&
       b.start === o.start &&
       b.end === o.end &&
+      b.end <= preorderDeadline(new Date()) &&
       o.batchRevision === b.revision &&
       o.quoteTerms &&
       o.country === "US" &&

@@ -80,3 +80,39 @@ console.log(
   files.length,
   "public files, links, pricing and metadata",
 );
+for (const route of [
+  "terms",
+  "shipping",
+  "preorders",
+  "refunds",
+  "warranty",
+  "privacy",
+  "agreement",
+  "earnings",
+  "venues",
+  "rentals",
+  "retention",
+  "security",
+]) {
+  assert(
+    read("policies/index.html")
+      .split("</main>")[0]
+      .includes(`href="/${route}/"`),
+    route,
+  );
+  assert(read(route + "/index.html").includes('href="/policies/"'), route);
+}
+for (const route of [
+  "",
+  "checkout/",
+  "cart/",
+  "preorder/",
+  "shipping/",
+  "preorders/",
+  ...config.stations.map(({ slots }) => "stations/" + slots + "/"),
+]) {
+  assert(
+    read(route + "index.html").includes("up to 2 months from payment"),
+    route,
+  );
+}

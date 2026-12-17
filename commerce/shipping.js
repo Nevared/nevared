@@ -38,3 +38,13 @@ export function lane(o, policy) {
     return null;
   return rule.cents;
 }
+
+// Dispatch dates use UTC calendar days. Clamp December 31 to February's last day.
+export function preorderDeadline(date) {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + 2;
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), last)))
+    .toISOString()
+    .slice(0, 10);
+}
