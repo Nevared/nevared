@@ -766,3 +766,42 @@ test("production and preview stay isolated if environment configuration is missi
   );
   assert.equal(unauthorized.status, 403);
 });
+
+test("rejected test Checkout releases its hold once after expiry and a complete lookup", async () => {
+  const { a, quote, provider, env } = await fixture();
+  const x = await quote();
+  provider.create = async () => {
+    throw Error("rejected");
+  };
+  await assert.rejects(a.checkout(x.key, x.version, true), /rejected/);
+  env.DB.prepare(
+    "UPDATE records SET data=json_set(data,'$.expires',?) WHERE id=?",
+  )
+    .bind(Math.floor(Date.now() / 1000) - 601, x.id)
+    .run();
+  provider.findSession = async () => {
+    throw Error("incomplete lookup");
+  };
+  assert.equal((await a.sweep()).errors.length, 1);
+  assert.equal((await a.settings()).batches[order.batch].used[8], 1);
+  provider.findSession = async () => undefined;
+  await a.sweep();
+  await a.sweep();
+  assert.equal((await a.status(x.key)).status, "expired");
+  assert.equal((await a.settings()).batches[order.batch].used[8], 0);
+});
+test("incomplete or conflicting Stripe lists never prove a session absent", async () => {
+  for (const response of [
+    { data: [], has_more: true },
+    { data: [] },
+    { data: [{ client_reference_id: "NR-X" }], has_more: false },
+  ]) {
+    const g = gateway({ STRIPE_KEY: "sk_test_example" }, async () =>
+      Response.json(response),
+    );
+    await assert.rejects(
+      g.findSession({ id: "NR-X", accepted: 1000000, expires: 2000 }),
+      /Review sessions/,
+    );
+  }
+});

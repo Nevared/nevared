@@ -140,9 +140,15 @@ export function gateway(env, send = fetch) {
       });
       const res = await request("checkout/sessions?" + params);
       const matches = res.data.filter(
-        (s) => s.client_reference_id === o.id && s.metadata?.order === o.id,
+        (s) => s.client_reference_id === o.id || s.metadata?.order === o.id,
       );
-      if (res.has_more || matches.length > 1)
+      if (
+        res.has_more !== false ||
+        matches.length > 1 ||
+        matches.some(
+          (s) => s.client_reference_id !== o.id || s.metadata?.order !== o.id,
+        )
+      )
         throw Error("Review sessions manually");
       return matches[0];
     },

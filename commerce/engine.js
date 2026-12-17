@@ -629,6 +629,16 @@ export async function engine(env, origin, provider = gateway(env)) {
         !enabled(await settings())
       ) {
         const s = await provider.findSession(o);
+        // A rejected sandbox create has no Session to expire. Only a complete
+        // lookup after the expiry and clock margin can release the test hold.
+        // Live orders still require manual reconciliation.
+        if (
+          !live &&
+          o.paymentMode === "test" &&
+          s === undefined &&
+          Date.now() > (o.expires + 300) * 1000
+        )
+          return release(o, "expired", "No sandbox session after expiry");
         check(
           s && sessionMatches(o, s, live),
           "Review checkout in Stripe. Inventory remains on hold.",
