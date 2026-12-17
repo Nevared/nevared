@@ -1,6 +1,6 @@
 # Consolidated NevaRed development checklist
 
-Updated December 16, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
+Updated December 17, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
 ## Phase 1 • Equipment checkout integrated, live payments closed
 
@@ -25,7 +25,8 @@ Updated December 16, 2026. This is the single working backlog. Prior handoffs re
 
 ### Open gates before any live payment
 
-- [ ] Complete Stripe activation, preorder review and Zoho inbox acceptance tests. Record provider evidence with secret values and customer data removed. Verify actual shipping and refund messages, retries and bounces.
+- [x] [Transactional email](TRANSACTIONAL-EMAIL.md) delivered nine preview notices and three production messages. Gmail verified SPF, DKIM and DMARC. Checkout remains closed.
+- [ ] Confirm unattended retry scheduling and provider bounce monitoring. Complete Stripe activation and preorder review separately.
 - [ ] Verify scheduler execution, failed-job monitoring, incident response, D1 recovery, encrypted backups, customer retention rules and owner access controls. Test peak concurrency, browser accessibility and physical devices.
 - [ ] Inspect the sample and confirm kit contents, US reader and carrier compatibility, warranty, branding and resale rights, firmware, safety evidence, transport documentation, storage and return procedure. Preserve the private evidence packet.
 - [ ] Confirm supplier capacity, import lanes, US receiving and inspection time, domestic rates and any free ground eligibility. Approve order cutoff and a defensible dispatch window. February is a target only.

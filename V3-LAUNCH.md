@@ -4,11 +4,11 @@
 
 ## Current public operation
 
-Use [the public manager](https://nevared.com/manage/) and the private production-manager.txt file in .local/v3/ on the business Mac. Check Requests and use Customer update to post replies. The buyer needs their tracking key. There are no automatic emails or payments. Production D1 is already bound separately as nevared-v3-production. The configuration and activation steps below are for future authorized changes or recovery.
+Use [the public manager](https://nevared.com/manage/) and the private production-manager.txt file in .local/v3/ on the business Mac. Check Requests and use Customer update to post replies. The buyer needs their tracking key. Automatic transactional emails are active. Live payments remain off. Production D1 is already bound separately as nevared-v3-production. The configuration and activation steps below are for future authorized changes or recovery.
 
 ## Review staging on the Mac or phone
 
-Open `.local/v3/Open NevaRed V3.html` in a browser on the business Mac. For a phone, open the Cloudflare preview in Safari or Chrome and paste the contents of `.local/v3/review.txt` privately. Access lasts eight hours. Anyone with that file can enter staging. Never share the shortcut, manager key or review files publicly. Test with fictional names, addresses and example.invalid emails only. Order tracking uses a separate per-request key. Save it and clear the session on shared devices.
+Open `.local/v3/Open NevaRed V3.html` in a browser on the business Mac. For a phone, open the Cloudflare preview in Safari or Chrome and paste the contents of `.local/v3/review.txt` privately. Access lasts eight hours. Anyone with that file can enter staging. Never share the shortcut, manager key or review files publicly. Use fictional data with example.invalid addresses except for authorized delivery tests to the configured owner inbox. Order tracking uses a separate per-request key. Save it and clear the session on shared devices.
 
 After unlocking, open [/manage/](https://v3.nevared.pages.dev/manage/) and use `.local/v3/manager.txt`. The operator demo at [/demo/](https://v3.nevared.pages.dev/demo/) uses simulated data and cannot manage orders. The Mac launcher serves the same build at http://127.0.0.1:4533/ with a separate local SQLite database. Never expose the Mac server.
 
@@ -49,13 +49,9 @@ Use `REVIEW_DIGEST` and `PREVIEW_ADMIN_DIGEST` to override staging verifiers. Pr
 
 See [Checkout Sessions](https://docs.stripe.com/api/checkout/sessions/create), [fulfillment](https://docs.stripe.com/checkout/fulfillment), [signatures](https://docs.stripe.com/webhooks/signature), [idempotency](https://docs.stripe.com/api/idempotent_requests) and [refunds](https://docs.stripe.com/refunds).
 
-## Connect transactional mail
+## Transactional mail
 
-The existing Zoho mailbox and DNS remain intact. Verify the operator controls cristian@nevared.com. A mailbox login does not provide a transactional token. Confirm the US [Zoho transactional endpoint](https://www.zoho.com/zeptomail/help/api/email-sending.html) and sending credits before enabling it. Create a dedicated agent and verified sender in Zoho CPaaS. If verification requires DNS or a purchase, obtain approval first. Keep existing MX, SPF, DKIM and DMARC records intact. Do not create a duplicate SPF record.
-
-Store the agent token without the Authorization prefix as `MAIL_KEY`, the verified address as `MAIL_FROM` and an authorized recipient as `TEST_INBOX` in Preview. Use a clean QA database for this test so old fictional messages cannot block delivery. Preview refuses other recipients. Submit each message type to that address with permission, then check Zoho logs, real inbox, spam, authentication headers, tracking link and reply route. Verify outage recovery by withholding credentials during a test submission and re-enabling them in staging. Check bounce handling in the provider console. Use independent production credentials only after approval.
-
-Notifications cover receipt, quote approval, customer updates, payment and order confirmation, delay, consent, dispatch, cancellation and refund events. The durable outbox sends five per flush. Failed attempts back off from one minute up to one hour, with eight attempts maximum. In Phase 1, open Delivery issues in the manager. Verify delivery history in Zoho and fix the cause. Retry only an undelivered message after the final backoff. On the earlier release, this requires a reviewed D1 intervention. Never bulk resend. An API acknowledgement alone does not establish inbox delivery. Monitor the manager for incoming inquiries.
+[Delivery evidence, configuration, safe retries and rollback](TRANSACTIONAL-EMAIL.md). The production and preview Resend senders have separate credentials. Zoho continues to handle replies.
 
 ## Reconciliation, backup and recovery
 
@@ -73,4 +69,4 @@ Before taking money, confirm [D1 Time Travel](https://developers.cloudflare.com/
 
 At low traffic, incremental hosting can remain **$0/month** within [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 limits](https://developers.cloudflare.com/d1/platform/pricing/). Functions share the 100,000 daily request limit, including protected assets routed through middleware. Free D1 includes 5 million rows read and 100,000 written per day and 5 GB total. Monitor CPU, request and storage limits. Workers Paid starts at $5/month plus potential usage. No upgrade authorized.
 
-[Stripe US standard pricing](https://stripe.com/pricing) illustrates 2.9% + $0.30 per successful domestic online card payment. A $699 order costs about $20.57 and $849 about $24.92 before additional charges, freight and tax. Check negotiated rates and refund, dispute, international and optional tax costs. The 10% software charge applies to rental activity, never hardware sales. [Zoho email credits](https://www.zoho.com/zeptomail/pricing.html) cover 10,000 emails per credit for six months. The account-specific dollar price was unavailable. Existing domain, mailbox, off-site backup, freight, tax advice and hardware costs are excluded. No purchase, ads or new recurring charge was made.
+[Stripe US standard pricing](https://stripe.com/pricing) illustrates 2.9% + $0.30 per successful domestic online card payment. A $699 order costs about $20.57 and $849 about $24.92 before additional charges, freight and tax. Check negotiated rates and refund, dispute, international and optional tax costs. The 10% software charge applies to rental activity, never hardware sales. [Resend Free](https://resend.com/pricing) covers 100 messages daily and 3,000 monthly. Existing domain, mailbox, off-site backup, freight, tax advice and hardware costs are excluded. No purchase, ads or new recurring charge was made.
