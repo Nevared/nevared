@@ -31,6 +31,16 @@ export async function initialize(db, sql, initial) {
           JSON.stringify(initial),
         ),
       ]);
+    if (
+      !(await sql(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_attempts'",
+      ).first())
+    )
+      await db
+        .prepare(
+          "CREATE TABLE IF NOT EXISTS mail_attempts (id TEXT PRIMARY KEY, updated INTEGER, outcome TEXT, provider_id TEXT)",
+        )
+        .run();
     initialized.add(db);
   }
 }

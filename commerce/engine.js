@@ -61,7 +61,9 @@ export async function engine(env, origin, provider = gateway(env)) {
   await initialize(db, sql, initial);
   const live = env.STAGE === "production";
   // Manual inquiries must never become a backlog of unsolicited emails.
-  const queueMail = !live || Boolean(env.MAIL_KEY && env.MAIL_FROM);
+  const queueMail =
+    !live ||
+    Boolean(env.MAIL_MODE === "production" && env.MAIL_KEY && env.MAIL_FROM);
   const row = async (s) => {
     const r = await s.first();
     check(r, "Record unavailable. Check your private key.", 404);
@@ -125,7 +127,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     if (o.tracking) body += "Tracking " + o.tracking + "\n";
     if (o.quoteTerms)
       body += "\nApproved configuration\n" + o.quoteTerms + "\n";
-    if (o.reply) body += "\n" + o.reply + "\n";
+    if (label === "Support update" && o.reply) body += "\n" + o.reply + "\n";
     body +=
       "\nReview your request at " +
       o.origin +
@@ -134,7 +136,9 @@ export async function engine(env, origin, provider = gateway(env)) {
       "\n\nNevaRed";
     return sql(
       "INSERT INTO outbox(id,recipient,subject,body,due) VALUES(?,?,?,?,?)",
-      random(),
+      (live ? "mp" : "mt") +
+        Date.now().toString(16).padStart(12, "0") +
+        random().slice(0, 34),
       o.email,
       "NevaRed · " + label + " · " + o.id,
       body,
@@ -296,7 +300,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     return { id, key };
   }
   const { enabled, canPay, canContinue } = paymentPolicy(env, origin);
-  const { flush, problems, retry } = delivery(sql, provider);
+  const { flush, problems, retry } = delivery(sql, provider, env);
   async function status(key) {
     const o = await access(key),
       c = await settings();
@@ -415,6 +419,54 @@ export async function engine(env, origin, provider = gateway(env)) {
     const o = await get(f.id),
       c = await settings();
     check(o.version === f.version, "Refresh the order first.", 409);
+    // Temporary protected preview acceptance run. Only canned notices for
+    // the matching private test request. No order or payment mutations.
+    if (f.action === "mailAcceptance") {
+      check(
+        !live &&
+          origin === "https://v3.nevared.pages.dev" &&
+          env.MAIL_MODE === "test" &&
+          env.MAIL_KEY &&
+          o.email === env.TEST_INBOX &&
+          o.kind === "order" &&
+          o.message === "Transactional email QA" &&
+          o.status === "received",
+      );
+      const sample = {
+        ...o,
+        shipping: 2000,
+        tax: 1000,
+        total: 87900,
+        start: "2027-02-10",
+        end: "2027-02-15",
+        quoteTerms: "One 8-slot station with eight power banks. Sample only.",
+      };
+      await commit([
+        sql("INSERT INTO events VALUES(?,?)", "mail-qa-" + o.id, Date.now()),
+        notification(sample, "Quote approved"),
+        notification(sample, "Payment received · Order confirmed"),
+        notification(
+          {
+            ...sample,
+            status: "delay",
+            proposed: "2027-02-24",
+            respondBy: "2027-02-12",
+          },
+          "Shipment delay · Response needed",
+        ),
+        notification(
+          { ...sample, end: "2027-02-24" },
+          "Revised dispatch accepted",
+        ),
+        notification(
+          { ...sample, tracking: "TEST-NR-024 · Sample tracking number" },
+          "Shipment dispatched",
+        ),
+        notification(sample, "Cancelled · Refund requested"),
+        notification(sample, "Refund confirmed"),
+      ]);
+      return;
+    }
     if (f.action === "quote") {
       check(
         ["received", "quoted"].includes(o.status) &&
