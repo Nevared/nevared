@@ -11,7 +11,7 @@ export default {
       throw Error("Missing job settings");
     const response = await fetch(origin + "/api/maintenance", {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       headers: { Authorization: "Bearer " + env.JOB_KEY },
       body: "{}",
     });

@@ -709,7 +709,7 @@ test("provider encodes USD totals, metadata, exact redirects, refund keys and sa
   assert.equal(JSON.parse(calls[2].body).track_clicks, false);
   assert.deepEqual(
     calls.map((c) => c.redirect),
-    ["manual", "manual", "error"],
+    ["manual", "manual", "manual"],
   );
 });
 test("Stripe requests never forward credentials on redirects", async () => {

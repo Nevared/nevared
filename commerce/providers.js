@@ -192,7 +192,7 @@ export function gateway(env, send = fetch) {
       )
         throw Error("Mail disabled");
       const r = await send("https://cpaas.zoho.com/v1.1/email", {
-        redirect: "error",
+        redirect: "manual",
         method: "POST",
         signal: AbortSignal.timeout(10000),
         headers: {

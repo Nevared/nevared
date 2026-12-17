@@ -184,15 +184,33 @@ export async function start({
         }
       };
       if ($("#accept")) $("#accept").onclick = () => view("accept", o.version);
-      if ($("#cancel"))
-        $("#cancel").onclick = () => {
-          if (
-            confirm(
-              "Cancel this request? Paid, unshipped orders will be refunded.",
-            )
-          )
-            view("cancel", o.version);
+      const cancel = $("#cancel");
+      if (cancel) {
+        cancel.onclick = () => {
+          if (!["paid", "delay"].includes(o.status)) {
+            if (confirm("Cancel this request?")) view("cancel", o.version);
+            return;
+          }
+          const panel = document.createElement("section");
+          panel.setAttribute("role", "group");
+          panel.setAttribute("aria-label", "Confirm cancellation");
+          panel.innerHTML = `<p>Cancel order ${escape(o.id)} and refund ${money(o.total)} to the original payment method?</p>
+            <div class="actions"><button type="button" class="btn ghost" id="keepOrder">Keep order</button>
+            <button type="button" class="btn" id="confirmRefund">Confirm ${money(o.total)} refund</button></div>`;
+          cancel.hidden = true;
+          cancel.disabled = true;
+          cancel.after(panel);
+          const keep = $("#keepOrder");
+          keep.onclick = () => {
+            panel.remove();
+            cancel.hidden = false;
+            cancel.disabled = false;
+            cancel.focus();
+          };
+          $("#confirmRefund").onclick = () => view("cancel", o.version);
+          keep.focus();
         };
+      }
       if (o.pay) {
         $("#agree").onchange = (e) => ($("#pay").disabled = !e.target.checked);
         $("#pay").onclick = async (e) => {

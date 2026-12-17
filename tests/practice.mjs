@@ -62,8 +62,14 @@ try {
       await p.emulateMedia({ media: "print" });
       assert(!(await p.locator(".private-key").isVisible()));
       await p.emulateMedia({ media: "screen" });
-      p.once("dialog", (d) => d.accept());
       await p.click("#cancel");
+      await text("Confirm $879 refund");
+      await clean();
+      await p.click("#keepOrder");
+      await text("Payment confirmed");
+      assert.equal(await p.locator("#confirmRefund").count(), 0);
+      await p.click("#cancel");
+      await p.click("#confirmRefund");
       await text("Refund confirmed");
     }
     await clean();
