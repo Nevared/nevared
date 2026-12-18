@@ -35,10 +35,13 @@ Updated December 17, 2026. This is the single working backlog. Prior handoffs re
 - [ ] Confirm legal seller and address, applicable taxes and freight treatment, review of earnings claims, business opportunity disclosures, policies, refunds and the actual contracted operator service.
 - [ ] Obtain separate owner authorization before a specific controlled payment, public paid preorders, promotion, indexing, paid services or DNS changes. Keep the public release quote-only now.
 
-## Phase 2 • Eight-slot 3D experience • Source photos available, model missing
+## Phase 2 • Branded product experience • Protected review
 
-- [x] Preserve the screened eight-slot multi-angle photos, gallery, zoom and initial measurements. No matched CAD or complete spin set found.
-- [ ] Confirm dimensions and reader, then use supplier-authorized geometry or clearly labeled reconstruction. Build replaceable branding, screen and materials, camera zoom, dispensing and return, simulated payment and receipt. Test lazy loading, reduced motion, mobile fallback and a performance budget.
+- [x] Keep the original photos, swipe gallery and zoom. Apply the NevaRed artwork in the page, including both floor kiosks and the green pack example.
+- [x] Build and validate external reference models for the screened 4, 8, 12, 16 and 24 plus the power bank. Include user-controlled rotation, zoom, pickup and a separated tray view. Show the planned rental sequence with a nine-second, on-demand film and three stills.
+- [x] Verify galleries, navigation, reduced motion, keyboard use, on-demand transfer, video pausing, static alternatives and context-loss handling in Chrome and WebKit. Keep 3D off purchase and account screens.
+- [ ] Confirm the exact screen, terminal, back panel, finish, pack revision, artwork approval and overall dimensions on a physical sample before final release. The seated and released positions are visual approximations. Leave the kiosks photographic until matching coverage is available.
+- [ ] Check Safari on macOS and a physical phone, approve the preview, and confirm the intended calculator behavior independently of this visual change. Test a real payment and receipt display only after hardware and transaction approval.
 
 ## Phase 3 • Operator • Concept only
 

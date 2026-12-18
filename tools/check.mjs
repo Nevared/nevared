@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { studioAssets } from "../store/studio.mjs";
+import { gunzipSync } from "node:zlib";
 import fs from "node:fs";
 import config from "../pricing.json" with { type: "json" };
 import { pages } from "../store/pages.mjs";
@@ -11,7 +13,10 @@ const expected = [
   ),
   ...Object.keys(pages).map((k) => (k ? k + "/" : "") + "index.html"),
   ...fs.readdirSync("store/media").map((f) => "media/" + f),
+  ...studioAssets.map((f) => "studio/" + f),
   "app.js",
+  "viewer.js",
+  "viewer.css",
   "catalog.js",
   "demo.js",
   "orders.js",
@@ -30,7 +35,31 @@ const read = (k) => fs.readFileSync("dist/" + k, "utf8");
 for (const k of files) {
   const s = fs.lstatSync("dist/" + k);
   assert(s.isFile() && s.size > 0 && s.size < 1024 * 1024, k);
-  if (/\.(png|webp|woff2)$/.test(k)) continue;
+  if (k.endsWith(".glb.gz")) {
+    const body = gunzipSync(fs.readFileSync("dist/" + k), {
+      maxOutputLength: 1024 * 1024,
+    });
+    assert.equal(body.toString("ascii", 0, 4), "glTF", k);
+    assert.equal(body.readUInt32LE(4), 2, k);
+    assert.equal(body.readUInt32LE(8), body.length, k);
+    const gltf = JSON.parse(
+      body.toString("utf8", 20, 20 + body.readUInt32LE(12)),
+    );
+    assert(![...gltf.buffers, ...gltf.images].some((entry) => entry.uri), k);
+    assert(gltf.extensionsRequired.includes("KHR_mesh_quantization"), k);
+    assert(s.size < 300000, k);
+    continue;
+  }
+  if (k.endsWith(".mp4")) {
+    const body = fs.readFileSync("dist/" + k);
+    assert.equal(body.toString("ascii", 4, 8), "ftyp", k);
+    assert(
+      body.indexOf("moov") > 0 && body.indexOf("moov") < body.indexOf("mdat"),
+      k,
+    );
+    continue;
+  }
+  if (/\.(png|webp|avif|woff2)$/.test(k)) continue;
   const txt = read(k);
   assert(
     !/sk_(test|live)_|whsec_|\.local\/|\/admin|localhost|supplier|wholesale|BEGIN .*PRIVATE KEY|free shipping|in stock|ZBJ-|powerbankbj|alibaba\.com|Bajie|\.invalid/i.test(
@@ -38,7 +67,21 @@ for (const k of files) {
     ),
     k,
   );
+  if (k.endsWith(".svg"))
+    assert(
+      !/<script|<foreignObject|\bon\w+\s*=|(?:xlink:)?href="(?!#)/i.test(txt),
+      k,
+    );
   if (!k.endsWith("html")) continue;
+  assert(
+    !/(?:href|src)="[^"]*\.(?:glb\.gz|mp4)|src="[^"]*viewer\.js/i.test(txt),
+    k,
+  );
+  for (const [, set] of txt.matchAll(/srcset="([^"]+)"/g))
+    for (const item of set.split(","))
+      assert(files.includes(item.trim().split(" ")[0].slice(1)), item);
+  for (const [, item] of txt.matchAll(/data-(?:photo|zoom)="([^"]+)"/g))
+    assert(files.includes(item.slice(1)), item);
   assert(
     txt.includes('name="viewport"') &&
       txt.includes("noindex") &&
@@ -62,6 +105,16 @@ for (const k of files) {
     assert(files.includes(key), ref);
     if (u.hash) assert(read(key).includes('id="' + u.hash.slice(1) + '"'), ref);
   }
+}
+for (const landmark of [
+  'id="estimate"',
+  'id="sample-rate"',
+  'class="venues"',
+  "<summary",
+  'class="cta"',
+  'class="walkthrough"',
+]) {
+  assert(read("index.html").includes(landmark), landmark);
 }
 assert.equal(config.stations[0].slots, 8);
 assert.equal(config.softwarePercent, 10);

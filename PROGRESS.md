@@ -1,3 +1,12 @@
+# Product studio • December 18, 2026
+
+The protected `v3` build now includes a NevaRed 8 hero, six on-demand product models, a nine-second rental demonstration, a capacity-based lineup and layered NevaRed graphics on 22 photo views. The desktop and mobile galleries retain swipe, arrow keys and zoom. Product renders illustrate a reference configuration. No internal electronics, operational reader integration or live rental is implied.
+
+- Source lives in `store/studio.mjs`, `store/viewer.js`, `store/viewer.css` and `store/studio/`. The narrow WebGL 2 renderer consumes the prepared, self-contained, quantized GLBs. Preserve the node names, tier indices and units when replacing them. The viewer and model load on request. The video plays on request and stops offscreen. Stills remain available without WebGL.
+- The build checks file names, compressed geometry, self-contained model resources, movie headers, local links, visual landing-page sections and price disclosures. Run `node tools/verify.mjs` for the full Chrome suite. With the WebKit binary installed, also run `node tests/studio.mjs --webkit`. Studio tests use an isolated local server.
+- Local results include 38 passing application tests, 39 routes at 320, 390, 768 and 1440 pixels, no reported layout or automated WCAG failures, and on-demand, fallback and reduced-motion checks in both browser engines. The model files are under 275 kB compressed. The two video sizes are 530 and 861 kB. Detailed benchmark records and working art files stay outside the repository.
+- The release remains gated. This change leaves pricing, checkout, email, DNS and production alone. The existing protected branch has a different calculator from the public branch. Review it separately before any later promotion. See the [outstanding checks](REMAINING_TASKS.md).
+
 # Stripe website release • December 16, 2026
 
 [NevaRed](https://nevared.com/) now runs the reviewed equipment checkout and refund integration from `73b7c94` on production and main. The previous release was `9a2c719`. The release keeps the public calculator, catalog, prices, approved contact details and quote-only sales process. No live credential, Stripe activation, automatic mail, scheduled job or DNS configuration change was made. The private V3 branch retains its separate calculator work.

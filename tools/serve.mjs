@@ -9,7 +9,11 @@ const mime = {
   ".css": "text/css",
   ".js": "text/javascript",
   ".webp": "image/webp",
+  ".avif": "image/avif",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".gz": "application/gzip",
+  ".mp4": "video/mp4",
   ".txt": "text/plain",
   ".woff2": "font/woff2",
   ".xml": "application/xml",
@@ -80,6 +84,34 @@ export function preview(dir = "dist", file = ":memory:", managerDigest, lab) {
         Object.hasOwn(mime, extname(file)) &&
         fs.existsSync(file) &&
         fs.lstatSync(file).isFile();
+      // Safari probes the first bytes before seeking. Match the static host for MP4 ranges.
+      if (ok && extname(file) === ".mp4") {
+        const size = fs.statSync(file).size;
+        const section = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+        const start = section ? Number(section[1]) : 0;
+        const end = section?.[2]
+          ? Math.min(size - 1, Number(section[2]))
+          : size - 1;
+        if (start > end) {
+          res.writeHead(416, {
+            ...headers,
+            "Content-Range": "bytes */" + size,
+          });
+          return res.end();
+        }
+        res.writeHead(section ? 206 : 200, {
+          ...headers,
+          "Cache-Control": "no-store",
+          "Accept-Ranges": "bytes",
+          "Content-Type": "video/mp4",
+          "Content-Length": end - start + 1,
+          ...(section
+            ? { "Content-Range": `bytes ${start}-${end}/${size}` }
+            : {}),
+        });
+        if (req.method === "HEAD") return res.end();
+        return fs.createReadStream(file, { start, end }).pipe(res);
+      }
       res.writeHead(ok ? 200 : 404, {
         ...headers,
         "Cache-Control": "no-store",

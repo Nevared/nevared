@@ -1,3 +1,5 @@
+import { studioAssets } from "./store/studio.mjs";
+import { deepStrictEqual } from "node:assert";
 import fs from "node:fs";
 import { pages, sheets } from "./store/pages.mjs";
 import config from "./pricing.json" with { type: "json" };
@@ -20,8 +22,23 @@ for (const name of fs.readdirSync("store/media")) {
     throw Error(name);
   copy("store/media/" + name, "media/" + name);
 }
+fs.mkdirSync(out + "studio", { recursive: true });
+deepStrictEqual(
+  fs.readdirSync("store/studio").sort(),
+  [...studioAssets].sort(),
+);
+for (const name of studioAssets) {
+  if (
+    !/^[a-z0-9-]+\.(?:glb\.gz|mp4|avif|webp|svg)$/.test(name) ||
+    !fs.lstatSync("store/studio/" + name).isFile()
+  )
+    throw Error(name);
+  copy("store/studio/" + name, "studio/" + name);
+}
 for (const file of [
   "app.js",
+  "viewer.js",
+  "viewer.css",
   "catalog.js",
   "style.css",
   "demo.js",

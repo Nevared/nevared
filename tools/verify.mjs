@@ -40,4 +40,5 @@ if (!process.argv.includes("--build-only")) {
   run("tests/practice.mjs");
   run("tests/orders.mjs");
   run("tools/measure.mjs");
+  run("tests/studio.mjs");
 }
