@@ -1,3 +1,12 @@
+# Interactive product launch • December 18, 2026
+
+The owner approved the inline product experience from protected preview `3258ddb153de0eb36dee4e8d70d0d97f90a6c067`. The production release keeps the public calculator with its optional venue commission, prices, quote-only checkout, policies and indexing settings. The protected calculator remains separate.
+
+- Published [NevaRed](https://nevared.com/) from [`aad37f8`](https://github.com/Nevared/nevared/commit/aad37f87425db41de21c721368b28a6137009172) at 18:13:42 UTC. Confirmed the new homepage and both film sizes on the public domain by 18:14:24 UTC. Both `main` and `production` point to `aad37f87425db41de21c721368b28a6137009172`. The prior public revision and rollback target is `93c67d133d9c27e735f36462d5508b9042273ff4`. Follow the documented recovery procedure and verify the public files again if reverting.
+- Local release checks passed 40 tests, four layout widths, the tracked-file audit, Chrome and WebKit. All 225 authored public files matched on protected main and the public domain after Cloudflare propagation. Both hosts passed the pricing, calculator, gallery, cart, reduced-motion, video seeking and navigation checks.
+- Production passed 156 layout checks across 39 pages, two widths and two engines. All 64 selectable positions on the five countertop station pages responded correctly in each engine. Public checkout showed $849 for an eight-slot unit and confirmed quote requests only. No customer request, payment or email was submitted during these checks. Redirects, certificate challenge exclusions, DNSSEC and the seven protected DNS record sets passed.
+- Three mobile Lighthouse runs before and after launch showed median homepage transfer falling from 262.0 to 132.4 kB and LCP from 1.920 to 1.616 seconds. Performance remained 99/100. Check the private release report for other pages. Field performance, conversion lift, physical hardware and native Safari testing remain open. The existing content security policy blocks a Cloudflare analytics script.
+
 # Product studio • December 18, 2026
 
 The protected `v3` build now includes a NevaRed 8 hero, six on-demand product models, a nine-second rental demonstration, a capacity-based lineup and layered NevaRed graphics on 22 photo views. The desktop and mobile galleries retain swipe, arrow keys and zoom. Product renders illustrate a reference configuration. No internal electronics, operational reader integration or live rental is implied.
@@ -8,7 +17,7 @@ The protected `v3` build now includes a NevaRed 8 hero, six on-demand product mo
 - The build checks file names, compressed geometry, self-contained model resources, movie headers, local links, visual landing-page sections and price disclosures. Run `node tools/verify.mjs` for the full Chrome suite. With the WebKit binary installed, also run `node tests/studio.mjs --webkit`. Studio tests use an isolated local server.
 - Local results include 40 passing application tests, 39 routes at 320, 390, 768 and 1440 pixels, no reported layout or automated WCAG failures, and on-demand, fallback and reduced-motion checks in both browser engines. The model files are under 275 kB compressed. The two video sizes are 530 and 861 kB. Detailed benchmark records and working art files stay outside the repository.
 - The protected build of `391c7b4` matched the served file inventory. The static host initially ignored video range requests, which could restart playback in Chrome after selecting a chapter. The approved static handler now provides single-range responses only for the two bounded MP4s if the host supplies a full response. The same byte selection runs in the local preview, behind the existing review gate on Pages. No commerce API route changed.
-- The release remains gated. This change leaves pricing, checkout, email, DNS and production alone. The existing protected branch has a different calculator from the public branch. Review it separately before any later promotion. See the [outstanding checks](REMAINING_TASKS.md).
+- This entry describes the protected build before promotion. The visual release above preserved the existing public calculator. Review any future calculator change separately. See the [outstanding checks](REMAINING_TASKS.md).
 
 # Stripe website release • December 16, 2026
 

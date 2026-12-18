@@ -1,6 +1,6 @@
 # Consolidated NevaRed development checklist
 
-Updated December 17, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
+Updated December 18, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
 ## Phase 1 • Equipment checkout integrated, live payments closed
 
@@ -35,14 +35,15 @@ Updated December 17, 2026. This is the single working backlog. Prior handoffs re
 - [ ] Confirm legal seller and address, applicable taxes and freight treatment, review of earnings claims, business opportunity disclosures, policies, refunds and the actual contracted operator service.
 - [ ] Obtain separate owner authorization before a specific controlled payment, public paid preorders, promotion, indexing, paid services or DNS changes. Keep the public release quote-only now.
 
-## Phase 2 • Branded product experience • Protected review
+## Phase 2 • Branded product experience • Live for quotes
 
 - [x] Keep the original photos, swipe gallery and zoom. Apply the NevaRed artwork in the page, including both floor kiosks and the green pack example.
 - [x] Build and validate external reference models for the screened 4, 8, 12, 16 and 24 plus the power bank. Include user-controlled rotation, zoom, pickup and a separated tray view. Show the planned rental sequence with a nine-second, on-demand film and three stills.
 - [x] Make the homepage and lead gallery images interactive in place. Tap the desired slot for pickup and tap again to return. Keep the static photograph zoom on the alternate views, normal page scrolling and the separate rental film.
 - [x] Verify galleries, navigation, reduced motion, keyboard use, on-demand transfer, video pausing, static alternatives and context-loss handling in Chrome and WebKit. Keep 3D off purchase and account screens.
-- [ ] Confirm the exact screen, terminal, back panel, finish, pack revision, artwork approval and overall dimensions on a physical sample before final release. The seated and released positions are visual approximations. Leave the kiosks photographic until matching coverage is available.
-- [ ] Check Safari on macOS and a physical phone, approve the preview, and confirm the intended calculator behavior independently of this visual change. Test a real payment and receipt display only after hardware and transaction approval.
+- [x] Publish the approved inline product experience at `aad37f8` and verify the public domain, 225 files, 156 layout checks, 128 slot selections, quote-only checkout and existing optional venue commission. See [release results](PROGRESS.md).
+- [ ] Confirm the exact screen, terminal, back panel, finish, pack revision, artwork approval and overall dimensions on a physical sample before representing these renders as final manufacturing specifications. The seated and released positions are visual approximations. Leave the kiosks photographic until matching coverage is available.
+- [ ] Check native Safari on macOS and a physical phone. Review the protected calculator independently before changing live fee assumptions. Test a real payment and receipt display only after hardware and transaction approval.
 
 ## Phase 3 • Operator • Concept only
 
