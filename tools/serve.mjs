@@ -1,3 +1,4 @@
+import { filmResponse } from "../store/film-response.js";
 import { localDb } from "./local-db.mjs";
 import { handle } from "../commerce/http.js";
 import http from "node:http";
@@ -84,33 +85,28 @@ export function preview(dir = "dist", file = ":memory:", managerDigest, lab) {
         Object.hasOwn(mime, extname(file)) &&
         fs.existsSync(file) &&
         fs.lstatSync(file).isFile();
-      // Safari probes the first bytes before seeking. Match the static host for MP4 ranges.
       if (ok && extname(file) === ".mp4") {
-        const size = fs.statSync(file).size;
-        const section = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
-        const start = section ? Number(section[1]) : 0;
-        const end = section?.[2]
-          ? Math.min(size - 1, Number(section[2]))
-          : size - 1;
-        if (start > end) {
-          res.writeHead(416, {
-            ...headers,
-            "Content-Range": "bytes */" + size,
-          });
-          return res.end();
-        }
-        res.writeHead(section ? 206 : 200, {
-          ...headers,
-          "Cache-Control": "no-store",
-          "Accept-Ranges": "bytes",
-          "Content-Type": "video/mp4",
-          "Content-Length": end - start + 1,
-          ...(section
-            ? { "Content-Range": `bytes ${start}-${end}/${size}` }
-            : {}),
-        });
-        if (req.method === "HEAD") return res.end();
-        return fs.createReadStream(file, { start, end }).pipe(res);
+        const movie = await filmResponse(
+          new Request("http://" + host + req.url, {
+            method: req.method,
+            headers: req.headers,
+          }),
+          () =>
+            new Response(fs.readFileSync(file), {
+              headers: {
+                ...headers,
+                "Cache-Control": "no-store",
+                "Content-Type": "video/mp4",
+                "Content-Length": String(fs.statSync(file).size),
+              },
+            }),
+        );
+        res.writeHead(movie.status, Object.fromEntries(movie.headers));
+        return res.end(
+          req.method === "HEAD"
+            ? undefined
+            : Buffer.from(await movie.arrayBuffer()),
+        );
       }
       res.writeHead(ok ? 200 : 404, {
         ...headers,

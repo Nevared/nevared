@@ -8,7 +8,7 @@ const run = (...args) =>
 delete process.env.LOCAL_BATCH_PREVIEW;
 run("export-public.mjs");
 run("tools/check.mjs");
-run("--test", "test.mjs", "tests/commerce.mjs");
+run("--test", "test.mjs", "tests/commerce.mjs", "tests/film.mjs");
 if (!process.argv.includes("--build-only")) {
   const key = random();
   const local = preview("dist", ":memory:", await hash(key)).listen(
