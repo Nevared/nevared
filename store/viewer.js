@@ -94,9 +94,9 @@ void main(){
   color=vec4(pow(max(c,0.),vec3(1./2.2)),1.);
 }`;
 
-async function modelData(id, signal) {
-  const response = await fetch("/studio/nevared-" + id + ".glb.gz", { signal });
-  if (!response.ok) throw Error("Model unavailable");
+async function modelData(data, signal) {
+  const response = await data;
+  if (!response?.ok) throw Error("Model unavailable");
   let buffer = await response.arrayBuffer();
   // A CDN can provide either the gzip file or its decoded body.
   if (new Uint8Array(buffer)[0] === 31) {
@@ -156,8 +156,79 @@ function compile(gl) {
     },
   );
 }
-async function createScene(gl, id, signal) {
-  const { description: g, bytes } = await modelData(id, signal);
+const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
+const ease = (x) => x * x * (3 - 2 * x);
+const radians = Math.PI / 180;
+// One camera drives the shader and pointer picking. Its initial pose is the studio camera.
+function camera(p, ratio, id, hero) {
+  const bank = id === "bank",
+    a = p.yaw * radians,
+    b = p.pitch * radians,
+    r = p.roll * radians;
+  const sx = Math.sin(a),
+    cx = Math.cos(a),
+    sy = Math.sin(b),
+    cy = Math.cos(b);
+  const right = [cx, 0, -sx],
+    up = [-sx * sy, cy, -cx * sy],
+    depth = [sx * cy, sy, cx * cy];
+  const x = right.map((v, i) => v * Math.cos(r) + up[i] * Math.sin(r));
+  const y = up.map((v, i) => v * Math.cos(r) - right[i] * Math.sin(r));
+  const gap = p.lift * 0.034,
+    count = bank ? 0 : +id / 4,
+    h = 0.247 + count * 0.0744;
+  const height = h + gap * (count + 1.25),
+    focus = bank ? 0 : height * (hero ? 0.46 : 0.465);
+  const dist = bank ? 0.675 : 1.81 + (hero ? 0 : h);
+  const center = [0, focus, hero ? 0.004 : 0];
+  // A little extra breathing room for the extended pack, without jumping to a close-up.
+  const reach = clamp((p.pull - 0.032) / 0.123, 0, 1);
+  center[2] += reach * 0.045;
+  const span = bank
+    ? 0.174
+    : Math.max(0.433, height * 1.29) * (hero ? 0.97 : 1) + reach * 0.046;
+  const width = (span * Math.max(1, ratio)) / p.zoom;
+  return {
+    x,
+    y,
+    depth,
+    center,
+    gap,
+    focus,
+    height,
+    width,
+    dist,
+    viewHeight: width / ratio,
+  };
+}
+// Intersect the view ray with each outer lens. Thin gaps belong to the closest dock.
+function pick(c, slots, pose, rect, x, y) {
+  if (!slots.length || c.depth[2] < 0.08 || !rect.width || !rect.height)
+    return null;
+  const u = ((x - rect.left) / rect.width - 0.5) * c.width;
+  const v = (0.5 - (y - rect.top) / rect.height) * c.viewHeight;
+  const eye = c.center.map((n, i) => n + c.depth[i] * c.dist);
+  const ray = c.x.map((n, i) => n * u + c.y[i] * v - c.depth[i] * c.dist);
+  if (ray[2] >= 0) return null;
+  let best = Infinity,
+    hit = null;
+  for (const slot of slots) {
+    const [sx, sy, sz] = slot.origin;
+    const z = sz + 0.07055 + (slot.index === pose.slot ? pose.pull : 0);
+    const t = (z - eye[2]) / ray[2];
+    const dx = eye[0] + ray[0] * t - sx;
+    const dy = eye[1] + ray[1] * t - sy - slot.level * c.gap;
+    const score = (dx / 0.044) ** 2 + (dy / 0.016) ** 2;
+    if (t > 0 && score < 1.32 && score < best) {
+      best = score;
+      hit = slot.index;
+    }
+  }
+  return hit;
+}
+
+async function createScene(gl, id, hero, signal, data) {
+  const { description: g, bytes } = await modelData(data, signal);
   const u = compile(gl);
   const bank = id === "bank";
   const textures = await Promise.all(
@@ -248,7 +319,12 @@ async function createScene(gl, id, signal) {
       mesh: meshes[n.mesh],
       origin: n.translation,
       level: n.extras?.tier ?? 0,
-      pickup: n.name === "Pickup",
+      index:
+        n.name === "Pickup"
+          ? 4
+          : n.name.startsWith("Pack ")
+            ? Number(n.name.slice(5))
+            : null,
     };
   });
   gl.enable(gl.DEPTH_TEST);
@@ -256,53 +332,25 @@ async function createScene(gl, id, signal) {
   gl.uniform1i(u.graphic, 0);
   gl.uniform1f(u.isStation, bank ? 0 : 1);
   if (gl.getError() !== gl.NO_ERROR) throw Error("Display unavailable");
-  const h = bank ? 0.141 : 0.247 + (+id / 4) * 0.0744;
-  return function draw(p) {
-    const { yaw, pitch, zoom, lift, pull } = p;
-    const a = (yaw * Math.PI) / 180,
-      b = (pitch * Math.PI) / 180;
-    const sx = Math.sin(a),
-      cx = Math.cos(a),
-      sy = Math.sin(b),
-      cy = Math.cos(b);
+  const slots = parts.filter((part) => part.index != null);
+  const full = slots.find((slot) => slot.index === 4)?.mesh;
+  const seated = slots.find((slot) => slot.index === 1)?.mesh;
+  let last;
+  function draw(p) {
     const ratio = gl.drawingBufferWidth / gl.drawingBufferHeight;
-    const gap = lift * 0.034;
-    const height = h + (bank ? 0 : gap * (+id / 4 + 1.25));
-    const overview = Math.max(0.418, height * 1.24, 0.39 / ratio);
-    const macro = Math.max(0.243, 0.339 / ratio);
-    const span =
-      (bank
-        ? Math.max(0.181, 0.113 / ratio)
-        : overview * (1 - pull) + macro * pull) / zoom;
-    const focus = bank ? 0 : height * 0.47;
+    const cam = camera(p, ratio, id, hero);
+    last = cam;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix3fv(u.basis, false, [
-      cx,
-      0,
-      -sx,
-      -sx * sy,
-      cy,
-      -cx * sy,
-      sx * cy,
-      sy,
-      cx * cy,
-    ]);
-    gl.uniform2f(u.anchor, focus, bank ? 0.147 : height);
-    gl.uniform3f(
-      u.center,
-      0.044 * pull,
-      focus * (1 - pull) + 0.057 * pull,
-      0.17 * pull,
-    );
-    gl.uniform3f(
-      u.lens,
-      span * ratio * 0.5,
-      span * 0.5,
-      bank ? 0.68 : Math.max(1.25, height * 4),
-    );
+    gl.uniformMatrix3fv(u.basis, false, [...cam.x, ...cam.y, ...cam.depth]);
+    gl.uniform2f(u.anchor, cam.focus, bank ? 0.147 : cam.height);
+    gl.uniform3fv(u.center, cam.center);
+    gl.uniform3f(u.lens, cam.width * 0.5, cam.viewHeight * 0.5, cam.dist);
     for (const part of parts) {
       const [x, y, z] = part.origin;
+      const selected = part.index === p.slot;
+      // Only one full pack is needed. Reuse it in the selected bay and leave a cap in every other one.
+      const mesh = part.index == null ? part.mesh : selected ? full : seated;
       gl.uniform1f(u.scale, part.scale);
       gl.uniform1i(u.housing, part.housing ? 1 : 0);
       gl.uniform1i(u.tray, part.tray ? 1 : 0);
@@ -310,10 +358,10 @@ async function createScene(gl, id, signal) {
       gl.uniform3f(
         u.shift,
         x,
-        y + gap * (part.level < 0 ? -0.25 : part.level),
-        z + (part.pickup ? 0.155 * pull : 0),
+        y + cam.gap * (part.level < 0 ? -0.25 : part.level),
+        z + (selected ? p.pull : 0),
       );
-      for (const { vao, index, mat: m } of part.mesh) {
+      for (const { vao, index, mat: m } of mesh) {
         gl.bindVertexArray(vao);
         if (m.tex) gl.bindTexture(gl.TEXTURE_2D, m.tex);
         gl.uniform1i(u.textured, m.tex ? 1 : 0);
@@ -321,7 +369,9 @@ async function createScene(gl, id, signal) {
         gl.uniform1f(u.metal, m.metal);
         gl.uniform1f(
           u.led,
-          m.indicator ? 1 + 0.5 * Math.sin(pull * Math.PI) : 1,
+          m.indicator && part.level === slots[p.slot - 1]?.level
+            ? 1 + 0.56 * Math.sin((Math.PI * p.pull) / 0.155)
+            : 1,
         );
         gl.uniform3fv(u.paint, m.paint);
         gl.uniform3fv(u.emission, m.e);
@@ -334,397 +384,396 @@ async function createScene(gl, id, signal) {
       }
     }
     gl.bindVertexArray(null);
-  };
+  }
+  function hit(p, x, y) {
+    const rect = gl.canvas.getBoundingClientRect();
+    return pick(
+      last || camera(p, rect.width / rect.height, id, hero),
+      slots,
+      p,
+      rect,
+      x,
+      y,
+    );
+  }
+  return { draw, hit };
 }
 
-// Keep the native dialog and its keyboard/focus behavior even without WebGL.
-const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-const ease = (t) => t * t * (3 - 2 * t);
-let style;
-function styles() {
-  if (!style)
-    style = new Promise((resolve, reject) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = "/viewer.css";
-      link.onload = resolve;
-      link.onerror = () => {
-        style = null;
-        link.remove();
-        reject(Error("Unavailable"));
-      };
-      document.head.append(link);
-    });
-  return style;
-}
-const glyph = (path) =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
-const control = (name, label, d) =>
-  `<button type="button" data-action="${name}" aria-label="${label}" title="${label}">${glyph(d)}</button>`;
-export async function openViewer(id) {
-  if (!["4", "8", "12", "16", "24", "bank"].includes(id)) return;
-  await styles();
-  if (document.querySelector(".explorer")) return;
-  const bank = id === "bank";
-  const title = bank ? "NevaRed power bank" : "NevaRed " + id;
+export async function mount(stage, canvas, gl, data, controller) {
+  const { signal } = controller,
+    id = stage.dataset.model,
+    bank = id === "bank",
+    hero = stage.classList.contains("showcase");
+  const get = (s) => stage.querySelector(s),
+    surface = get(".spinSurface"),
+    status = get(".spinStatus"),
+    button = get(".flipBank"),
+    spin = get(".spinOnce"),
+    layers = get(".layers"),
+    reset = get(".spinReset"),
+    zoom = get(".spinZoom");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const start = {
+    yaw: bank ? -21.54 : hero ? 33 : 31,
+    pitch: bank ? 36.97 : hero ? 20 : 17,
+    roll: bank ? -149.72 : 0,
+    zoom: 1,
+    lift: 0,
+    slot: 4,
+    pull: hero ? 0.032 : 0,
+  };
+  const p = { ...start };
+  let scene,
+    frame = 0,
+    visible = true,
+    used = false,
+    flat = false,
+    shot = 0;
+  let out = false,
+    raised = false,
+    angle = null,
+    travel = null,
+    scale = null;
+  let resize, intersection;
   const views = bank
     ? [
-        ["Front", "Brand mark and four charge indicators.", 163, 14, 1, 0, 0],
-        [
-          "Cables",
-          "Three built-in cables tuck into the back.",
-          17,
-          11,
-          1,
-          0,
-          0,
-        ],
-        ["Profile", "The reference pack is 17 mm thick.", 80, 23, 1.04, 0, 0],
+        ["bank-main", "Cable side"],
+        ["bank-brand", "NevaRed logo"],
+        ["bank-read", "Cable details"],
       ]
     : [
-        [
-          "Overview",
-          id + " docks in " + (+id === 4 ? "one tray." : +id / 4 + " trays."),
-          31,
-          17,
-          1,
-          0,
-          0,
-        ],
-        [
-          "Release",
-          "The dock unlocks. Pull the bank straight out.",
-          48,
-          22,
-          1,
-          0,
-          1,
-        ],
-        [
-          "Modules",
-          "Trays shown apart to illustrate the layout.",
-          -25,
-          12,
-          1,
-          1,
-          0,
-        ],
+        [id + "-main", "Angled view"],
+        [id + "-front", "Front view"],
+        ...(id === "8" ? [["8-tray", "Dock detail"]] : []),
       ];
-  const dlg = document.createElement("dialog");
-  dlg.className = "explorer";
-  dlg.setAttribute("aria-labelledby", "viewTitle");
-  dlg.innerHTML = `<div class="viewBar"><span id="viewTitle">${title}</span><span class="viewNote">Reference model</span><button type="button" class="viewClose" autofocus aria-label="Close product viewer">${glyph("M6 6l12 12M18 6 6 18")}</button></div>
-    <div class="viewSpace">
-      <img class="still" alt="${title} product view">
-      <canvas tabindex="0" hidden aria-label="${title} in 3D. Use the arrow keys to rotate, plus and minus to zoom and Home to reset."></canvas>
-      <div class="viewTools" hidden>
-        ${control("plus", "Zoom in", "M4 12h16M12 4v16")}
-        ${control("minus", "Zoom out", "M4 12h16")}
-        ${control("reset", "Reset view", "M3 5v6h6M3 11a9 9 0 1 1 2 7")}
-      </div>
-      <div role="status" class="viewLoad">Loading 3D…</div>
-    </div>
-    <div class="viewControls" hidden>
-      <p class="viewHint">Drag to rotate</p>
-      <div class="viewSteps" role="group" aria-label="Product views"></div>
-      <p class="viewInfo" aria-live="polite"></p>
-    </div>`;
-  const get = (q) => dlg.querySelector(q);
-  const canvas = get("canvas"),
-    load = get(".viewLoad"),
-    fallback = get(".still");
-  fallback.src =
-    document.querySelector(".machine img, .photo .render img")?.currentSrc ||
-    "/studio/" + id + "-main-480.webp";
-  const tools = get(".viewTools"),
-    steps = get(".viewSteps"),
-    controls = get(".viewControls");
-  const lifecycle = new AbortController(),
-    { signal } = lifecycle;
-  const listen = (target, type, fn, other = {}) =>
-    target.addEventListener(type, fn, { ...other, signal });
-  document.body.append(dlg);
-  dlg.showModal();
-  let gl,
-    draw,
-    resize,
-    raf = 0,
-    tween = null,
-    current = 0,
-    visible = true,
-    autoButton;
-  let available = true;
-  const pointers = new Map();
-  const pose = (i) => {
-    const [, , yaw, pitch, zoom, lift, pull] = views[i];
-    return { yaw, pitch, zoom, lift, pull };
-  };
-  let p = pose(0);
-  const stop = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    tween = null;
-    if (autoButton) {
-      autoButton.textContent = "360°";
-      autoButton.setAttribute("aria-label", "Rotate 360°");
-      autoButton.setAttribute("aria-pressed", "false");
+  const active = () =>
+    stage.hasAttribute("data-inline") && visible && !document.hidden;
+  const label = (b, title) => {
+    if (b) {
+      b.title = title;
+      b.setAttribute("aria-label", title);
     }
   };
-  function release() {
-    stop();
-    resize?.disconnect();
-    draw = null;
-    if (gl && !gl.isContextLost())
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-    gl = null;
-  }
-  listen(dlg, "close", () => {
-    lifecycle.abort();
-    release();
-    dlg.remove();
-    document.querySelector("[data-model]")?.focus({ preventScroll: true });
-  });
-  listen(get(".viewClose"), "click", () => dlg.close());
-  listen(dlg, "click", (e) => {
-    const box = dlg.getBoundingClientRect();
-    if (
-      e.target === dlg &&
-      (e.clientX < box.left ||
-        e.clientX > box.right ||
-        e.clientY < box.top ||
-        e.clientY > box.bottom)
-    )
-      dlg.close();
-  });
-  function stills() {
-    if (signal.aborted || !available) return;
-    available = false;
-    release();
-    tools.hidden = canvas.hidden = true;
-    controls.hidden = fallback.hidden = false;
-    load.hidden = true;
-    get(".viewHint").textContent =
-      "Static views · 3D unavailable on this device";
-    const shots = bank
-      ? [
-          ["Front", "bank-brand"],
-          ["Cables", "bank-read"],
-          ["Angle", "bank-main"],
-        ]
-      : [
-          ["Angle", id + "-main"],
-          ["Front", id + "-front"],
-          ...(id === "8" ? [["Docks", "8-tray"]] : []),
-        ];
-    steps.replaceChildren();
-    shots.forEach(([label, file], index) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.onclick = () => {
-        fallback.src = "/studio/" + file + "-840.webp";
-        fallback.alt = title + " · " + label;
-        [...steps.children].forEach((n, i) =>
-          n.setAttribute("aria-pressed", i === index),
-        );
-      };
-      steps.append(b);
-    });
-    steps.children[0].click();
-    get(".viewInfo").textContent = "Configuration and finish may vary.";
+  function controls() {
+    const spinning = !!angle?.spin;
+    surface.setAttribute("aria-pressed", out);
+    if (button) {
+      button.querySelector("span").textContent = out
+        ? "Flip back"
+        : "Flip over";
+      button.setAttribute("aria-pressed", out);
+    }
+    spin.querySelector("span").textContent = spinning
+      ? "Pause"
+      : "Drag to spin";
+    spin.setAttribute("aria-pressed", spinning);
+    label(
+      spin,
+      spinning
+        ? "Pause rotation"
+        : reduced.matches
+          ? "Turn a quarter turn"
+          : "Rotate 360 degrees",
+    );
+    spin.setAttribute(
+      "aria-label",
+      spinning
+        ? "Pause rotation"
+        : "Drag to spin or press for a " +
+            (reduced.matches ? "quarter" : "full") +
+            " turn",
+    );
+    surface.setAttribute(
+      "aria-label",
+      `NevaRed ${bank ? "power bank" : id}. ${bank ? "Flip over" : out ? "Press to dock the power bank" : "Press to eject a power bank"}. Drag or use arrow keys to rotate. Use plus or minus to zoom and Home to reset.`,
+    );
+    if (layers) {
+      layers.setAttribute("aria-pressed", raised);
+      label(layers, raised ? "Reassemble station" : "Show modules");
+    }
+    if (zoom) {
+      const close = (scale?.to.zoom ?? p.zoom) > 1.01;
+      zoom.setAttribute("aria-pressed", close);
+      label(zoom, close ? "Zoom out" : "Zoom in");
+    }
   }
   function request() {
-    if (!raf && draw && visible && !document.hidden)
-      raf = requestAnimationFrame(paint);
+    if (!frame && scene && used && active())
+      frame = requestAnimationFrame(paint);
   }
-  function paint(time) {
-    raf = 0;
-    if (!draw || !visible || document.hidden) return;
-    if (tween) {
-      const { from, to, duration, spin } = tween;
-      tween.start ??= time;
-      const t = clamp((time - tween.start) / duration, 0, 1);
-      for (const k of Object.keys(to)) {
-        let mix = ease(t);
-        if (spin) mix = t * t * t * (10 + t * (-15 + 6 * t));
-        if (k === "pull" && to.pull === 1 && from.pull === 0) {
-          // Short mechanical release, hold for pickup, then the manual pull.
-          mix =
-            0.2 * ease(clamp(t / 0.31, 0, 1)) +
-            0.8 * ease(clamp((t - 0.44) / 0.56, 0, 1));
-        }
-        p[k] = from[k] + (to[k] - from[k]) * mix;
-      }
-      if (t === 1) stop();
-      else request();
+  function suspend() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (angle?.spin) {
+      angle = null;
+      controls();
     }
-    draw(p);
-    fallback.hidden = true;
-    load.hidden = true;
   }
-  function move(to, duration = 720, spin = false) {
-    stop();
-    if (reduced.matches || duration === 0) {
-      Object.assign(p, to);
-    } else {
-      if (!spin && "yaw" in to)
-        to.yaw += 360 * Math.round((p.yaw - to.yaw) / 360);
-      tween = { from: { ...p }, to, duration, spin };
+  function measure() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    const compact =
+      navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 2;
+    const dpr = Math.min(
+      Math.max(devicePixelRatio || 1, compact ? 1 : 1.5),
+      compact ? 1.5 : 2,
+      Math.sqrt((compact ? 700000 : 1450000) / (w * h)),
+    );
+    const width = Math.round(w * dpr),
+      height = Math.round(h * dpr);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
     }
     request();
   }
-  function choose(index, animate = true) {
-    current = index;
-    dlg.classList.toggle("macro", !bank && index === 1);
-    [...steps.querySelectorAll("[data-view]")].forEach((b, i) =>
-      b.setAttribute("aria-pressed", i === index),
-    );
-    get(".viewInfo").textContent = views[index][1];
-    move(pose(index), animate ? (index === 1 && !bank ? 1230 : 790) : 0);
-  }
-  function configure() {
-    tools.hidden = controls.hidden = canvas.hidden = false;
-    canvas.setAttribute("role", "img");
-    views.forEach(([name], index) => {
-      const b = document.createElement("button");
-      b.textContent = name;
-      b.dataset.view = String(index);
-      listen(b, "click", () => choose(index));
-      steps.append(b);
-    });
-    autoButton = document.createElement("button");
-    autoButton.className = "viewSpin";
-    autoButton.hidden = reduced.matches;
-    listen(autoButton, "click", () => {
-      if (tween?.spin) {
-        stop();
-        return;
-      }
-      move({ yaw: p.yaw + 360 }, 5400, true);
-      autoButton.textContent = "Pause";
-      autoButton.setAttribute("aria-label", "Pause rotation");
-      autoButton.setAttribute("aria-pressed", "true");
-    });
-    steps.append(autoButton);
-    const zoom = (factor) => {
-      stop();
-      p.zoom = clamp(p.zoom * factor, 0.74, bank ? 2.25 : 3.45);
-      request();
-    };
-    const rotate = (dx, dy) => {
-      stop();
-      p.yaw += dx;
-      p.pitch = clamp(p.pitch + dy, -80, 84);
-      request();
-    };
-    listen(get('[data-action="plus"]'), "click", () => zoom(1.18));
-    listen(get('[data-action="minus"]'), "click", () => zoom(1 / 1.18));
-    listen(get('[data-action="reset"]'), "click", () => choose(0));
-    listen(canvas, "keydown", (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const actions = {
-        ArrowLeft: () => rotate(15, 0),
-        ArrowRight: () => rotate(-15, 0),
-        ArrowUp: () => rotate(0, 10),
-        ArrowDown: () => rotate(0, -10),
-        Home: () => choose(0),
-        "+": () => zoom(1.18),
-        "=": () => zoom(1.18),
-        "-": () => zoom(1 / 1.18),
-      };
-      if (Object.hasOwn(actions, e.key)) {
-        e.preventDefault();
-        actions[e.key]();
-      }
-    });
-    listen(
-      canvas,
-      "wheel",
-      (e) => {
-        if (e.ctrlKey || e.metaKey) return;
-        e.preventDefault();
-        zoom(Math.exp(-clamp(e.deltaY, -120, 120) * 0.00185));
-      },
-      { passive: false },
-    );
-    listen(canvas, "pointerdown", (e) => {
-      if (e.button !== 0 || pointers.size >= 2) return;
-      stop();
-      canvas.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    });
-    const separation = () => {
-      const [[a, b], [c, d]] = [...pointers.values()];
-      return Math.max(2, Math.hypot(a - c, b - d));
-    };
-    listen(canvas, "pointermove", (e) => {
-      if (!pointers.has(e.pointerId)) return;
-      const [x, y] = pointers.get(e.pointerId);
-      const gap = pointers.size === 2 ? separation() : 0;
-      pointers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (gap) zoom(separation() / gap);
-      else rotate((x - e.clientX) * 0.4, (e.clientY - y) * 0.31);
-    });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-      listen(canvas, type, (e) => pointers.delete(e.pointerId));
-    listen(reduced, "change", () => {
-      autoButton.hidden = reduced.matches;
-      if (reduced.matches) choose(current, false);
-    });
-    listen(document, "visibilitychange", () => {
-      if (document.hidden) {
-        stop();
-        pointers.clear();
-      } else request();
-    });
-    if ("IntersectionObserver" in window) {
-      const observer = new IntersectionObserver(([e]) => {
-        visible = e.isIntersecting;
-        if (!visible) stop();
-        else request();
-      });
-      observer.observe(canvas);
-      signal.addEventListener("abort", () => observer.disconnect());
+  function transition(to, ms, spin = false) {
+    if ("yaw" in to && !spin)
+      to.yaw += 360 * Math.round((p.yaw - to.yaw) / 360);
+    if (!ms || reduced.matches) {
+      Object.assign(p, to);
+      return null;
     }
-    resize = new ResizeObserver(() => {
-      const w = canvas.clientWidth,
-        h = canvas.clientHeight;
-      if (!w || !h) return;
-      const compact =
-        navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 2;
-      const dpr = Math.min(
-        Math.max(devicePixelRatio || 1, compact ? 1 : 1.5),
-        compact ? 1.5 : 2,
-        Math.sqrt((compact ? 860000 : 2100000) / (w * h)),
+    return { from: { ...p }, to, ms, spin };
+  }
+  function step(tween, time) {
+    if (!tween) return null;
+    tween.start ??= time;
+    const t = reduced.matches
+      ? 1
+      : clamp((time - tween.start) / tween.ms, 0, 1);
+    const { from, to } = tween;
+    let progress = tween.spin ? t * t * t * (10 + t * (-15 + 6 * t)) : ease(t);
+    if (to.pull === 0.155 && from.pull < 0.02) {
+      progress =
+        0.2 * ease(clamp(t / 0.29, 0, 1)) +
+        0.8 * ease(clamp((t - 0.39) / 0.61, 0, 1));
+    }
+    for (const key of Object.keys(to))
+      p[key] = from[key] + (to[key] - from[key]) * progress;
+    if (t < 1) return tween;
+    Object.assign(p, to);
+    return null;
+  }
+  function paint(time) {
+    frame = 0;
+    if (!active() || !scene) return;
+    const spinning = angle?.spin;
+    angle = step(angle, time);
+    travel = step(travel, time);
+    scale = step(scale, time);
+    scene.draw(p);
+    if (!stage.hasAttribute("data-rendered"))
+      stage.setAttribute("data-rendered", "");
+    if (spinning && !angle) controls();
+    if (angle || travel || scale) request();
+  }
+  function still(index) {
+    shot = (index + views.length) % views.length;
+    const [name, desc] = views[shot];
+    const img = new Image();
+    img.alt = "";
+    img.draggable = false;
+    img.onload = () => {
+      if (name !== views[shot][0]) return;
+      surface.replaceChildren(img);
+      stage.setAttribute("data-rendered", "");
+      status.textContent = desc;
+    };
+    img.src = "/studio/" + name + "-840.webp";
+  }
+  function fallback() {
+    if (flat) return;
+    flat = true;
+    suspend();
+    scene = null;
+    resize?.disconnect();
+    intersection?.disconnect();
+    if (gl && !gl.isContextLost())
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    controller.abort();
+    stage.setAttribute("data-flat", "");
+    stage.removeAttribute("data-rendered");
+    canvas.remove();
+    if (layers) layers.hidden = true;
+    if (zoom) zoom.hidden = true;
+    if (button) button.hidden = true;
+    surface.removeAttribute("aria-pressed");
+    spin.firstElementChild.remove();
+    spin.querySelector("span").textContent = "Next photo";
+    label(spin, "Next photo");
+    surface.setAttribute(
+      "aria-label",
+      "Next product photo. Interactive rendering unavailable.",
+    );
+    reset.hidden = false;
+    status.textContent = "Photo views";
+  }
+  function toggle(slot) {
+    out = !out;
+    if (bank) {
+      angle = transition(
+        out
+          ? { yaw: 164, pitch: 14, roll: 0 }
+          : { yaw: start.yaw, pitch: start.pitch, roll: start.roll },
+        740,
       );
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      request();
-    });
-    resize.observe(canvas);
-    choose(0, false);
+      status.textContent = out
+        ? "Brand and charge indicators"
+        : "Built-in cables";
+      return;
+    }
+    if (out) {
+      const lastSlot = p.slot;
+      p.slot = slot || 4;
+      // The hero still shows the fourth pack already unlocked by 32 mm.
+      if (p.slot !== lastSlot) p.pull = 0;
+      const facing = Math.cos(p.yaw * radians);
+      const direction =
+        facing > 0.96 || facing < 0.12
+          ? p.slot % 2
+            ? 1
+            : -1
+          : Math.sign(Math.sin(p.yaw * radians));
+      const yaw =
+        direction *
+        clamp(
+          Math.abs(Math.atan2(Math.sin(p.yaw * radians), facing) / radians),
+          34,
+          52,
+        );
+      angle = transition({ yaw, pitch: clamp(p.pitch, 13, 20), lift: 0 }, 530);
+      raised = false;
+      scale = transition({ zoom: 1 }, 460);
+      travel = transition({ pull: 0.155 }, p.pull > 0.025 ? 800 : 1050);
+      status.textContent = "Battery released. Tap again to return.";
+    } else {
+      travel = transition({ pull: 0 }, 670);
+      status.textContent = "Battery returned.";
+    }
+    stage.dataset.bay = out ? String(p.slot) : "";
+  }
+  function act(action, a, b) {
+    if (flat) {
+      still(
+        action === "reset" ? 0 : action === "drag" ? (a > 0 ? 1 : 0) : shot + 1,
+      );
+      return;
+    }
+    const wasSpinning = angle?.spin;
+    if (wasSpinning) angle = null;
+    if (!used) {
+      used = true;
+      measure();
+    }
+    if (action === "reset" && document.activeElement === reset)
+      surface.focus({ preventScroll: true });
+    reset.hidden = action === "reset";
+    switch (action) {
+      case "tap":
+        toggle(a != null && !out ? scene.hit(p, a, b) : null);
+        break;
+      case "drag":
+        p.lift = raised ? 1 : 0;
+        angle = null;
+        p.yaw -= a;
+        p.pitch = clamp(p.pitch + b, -72, 76);
+        break;
+      case "spin":
+        if (!wasSpinning) {
+          if (reduced.matches) p.yaw += 90;
+          else angle = transition({ yaw: p.yaw + 360 }, 4700, true);
+        }
+        break;
+      case "zoom":
+        if (a) {
+          scale = null;
+          p.zoom = clamp(p.zoom * a, 0.8, 2.8);
+        } else
+          scale = transition(
+            { zoom: (scale?.to.zoom ?? p.zoom) > 1.01 ? 1 : 1.52 },
+            350,
+          );
+        break;
+      case "layers":
+        raised = !raised;
+        out = false;
+        stage.dataset.bay = "";
+        travel = transition({ pull: 0 }, 400);
+        scale = transition({ zoom: 1 }, 450);
+        angle = transition(
+          {
+            lift: raised ? 1 : 0,
+            yaw: raised ? -26 : start.yaw,
+            pitch: raised ? 13 : start.pitch,
+          },
+          750,
+        );
+        status.textContent = raised
+          ? "Exterior trays shown apart."
+          : "Station reassembled.";
+        break;
+      case "reset":
+        out = raised = false;
+        stage.dataset.bay = "";
+        angle = transition(
+          { yaw: start.yaw, pitch: start.pitch, roll: start.roll, lift: 0 },
+          530,
+        );
+        travel = transition({ pull: 0 }, 440);
+        scale = transition({ zoom: 1 }, 410);
+        status.textContent = "View reset.";
+        break;
+    }
+    controls();
+    request();
+  }
+  function hover(x, y) {
+    if (!scene || bank || angle?.spin) return;
+    surface.toggleAttribute("data-hit", out || !!scene.hit(p, x, y));
   }
   try {
-    if (
-      !window.DecompressionStream ||
-      !window.createImageBitmap ||
-      (navigator.deviceMemory && navigator.deviceMemory <= 1)
-    )
-      return stills();
-    gl = canvas.getContext("webgl2", {
-      alpha: true,
-      antialias: true,
-      powerPreference: "low-power",
-      preserveDrawingBuffer: false,
-    });
-    if (!gl) return stills();
-    listen(canvas, "webglcontextlost", stills);
-    draw = await createScene(gl, id, signal);
-    if (!signal.aborted && available) configure();
-  } catch (error) {
-    if (!signal.aborted) {
-      console.warn("Static product views selected.", error.message);
-      stills();
+    if (!gl) throw Error("No 3D context");
+    canvas.addEventListener("webglcontextlost", fallback, { signal });
+    scene = await createScene(gl, id, hero, signal, data);
+    signal.throwIfAborted();
+    resize = new ResizeObserver(measure);
+    resize.observe(canvas);
+    measure();
+    if ("IntersectionObserver" in window) {
+      intersection = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) request();
+        else suspend();
+      });
+      intersection.observe(surface);
     }
+    document.addEventListener(
+      "visibilitychange",
+      () => (document.hidden ? suspend() : request()),
+      { signal },
+    );
+    reduced.addEventListener(
+      "change",
+      () => {
+        if (angle?.spin) angle = null;
+        controls();
+        request();
+      },
+      { signal },
+    );
+    controls();
+  } catch {
+    fallback();
   }
+  return {
+    act,
+    hover,
+    suspend,
+    resume: () => {
+      if (!flat) measure();
+      request();
+    },
+  };
 }

@@ -1,4 +1,4 @@
-// Product views are static HTML. A model is requested only when the visitor opens its viewer.
+// Show a real product still first. The same region accepts a drag or battery tap.
 const models = [4, 8, 12, 16, 24, "bank"];
 const details = {
   8: [
@@ -37,10 +37,35 @@ export const studioAssets = [
   "rental-600.mp4",
   "rental-900.mp4",
 ];
-const cube =
-  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>';
-const view = (id) =>
-  `<button type="button" class="openModel" data-model="${id}" aria-haspopup="dialog" hidden>${cube} <span>View in 3D</span></button>`;
+const symbol = (d) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const arrows = symbol("M5 8 1.5 12 5 16m14-8 3.5 4-3.5 4M2 12h20");
+const layers = symbol("m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5");
+const reset = symbol("M3 4v6h6M3.5 10a9 9 0 1 1 2 8");
+const zoom = symbol(
+  "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Zm-2 6 5 5M7 10h7m-3.5-3.5v7",
+);
+const flip = symbol(
+  "M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5",
+);
+function surface(id) {
+  const title =
+    id === "bank"
+      ? "NevaRed power bank. Click to flip."
+      : `NevaRed ${id}. Click a battery to release or return it.`;
+  return `<button type="button" class="spinSurface" aria-pressed="false" aria-label="${title} Drag or use arrow keys to rotate. Use plus or minus to zoom and Home to reset."></button>`;
+}
+function dock(id, hero = false) {
+  const bank = id === "bank";
+  return `<div class="spinDock" role="group" aria-label="${bank ? "Power bank" : "Station"} controls">
+ <button type="button" class="spinOnce" aria-label="Drag to spin or press for a full turn" title="Rotate 360°">${arrows}<span>Drag to spin</span></button>
+ ${bank ? `<button type="button" class="flipBank" aria-pressed="false">${flip}<span>Flip over</span></button>` : ""}
+ ${bank ? "" : `<button type="button" class="layers" title="Show modules" aria-label="Show modules" aria-pressed="false">${layers}</button>`}
+ </div>
+ <button type="button" class="spinReset" title="Reset view" aria-label="Reset view" hidden>${reset}</button>
+ ${hero ? "" : `<button type="button" class="spinZoom" title="Zoom in" aria-label="Zoom in" aria-pressed="false">${zoom}</button>`}
+ <span class="spinStatus" role="status"></span>`;
+}
 const sources = (name, widths, format) =>
   widths.map((w) => `/studio/${name}-${w}.${format} ${w}w`).join(", ");
 const heroSize =
@@ -48,7 +73,7 @@ const heroSize =
 export const heroPreload = `<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesizes="${heroSize}" imagesrcset="${sources("8-hero", [480, 640, 840, 1200], "avif")}">`;
 const art = (name, alt, sizes, eager = false) =>
   `<picture><source type="image/avif" sizes="${sizes}" srcset="${sources(name, [480, 640, 840, 1200], "avif")}"><img src="/studio/${name}-840.webp" srcset="${sources(name, [480, 840, 1280], "webp")}" sizes="${sizes}" width="840" height="840" alt="${alt}" ${eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}></picture>`;
-export const flagship = `<div class="showcase"><div class="machine">${art("8-hero", "NevaRed 8 with an illuminated dock and a power bank ready to collect", heroSize, true)}</div><div class="caption"><span><b>NevaRed 8</b> · 8 slots</span>${view(8)}</div></div>`;
+export const flagship = `<div class="showcase" data-model="8"><div class="machine">${art("8-hero", "NevaRed 8 with an illuminated dock and a power bank ready to collect", heroSize, true)}${surface(8)}</div>${dock(8, true)}</div>`;
 // The overlay shares a single square coordinate system with the unaltered photograph.
 const sample = (name, src, alt, eager = false) =>
   `<span class="framed sample"><img src="${src}" width="600" height="600" alt="${alt}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}><svg class="applied" aria-hidden="true"><image width="100%" height="100%" href="/studio/${name}.svg"/></svg></span>`;
@@ -102,7 +127,7 @@ export function gallery(id, name, labels) {
     id === "bank"
       ? "Reference views. Confirm finish, cable types and dock compatibility."
       : "Reference views. Branding, finish and payment hardware may vary.";
-  return `<div class="gallery"><div class="productStage"><button class="studio photo" type="button" aria-label="Zoom product image" aria-haspopup="dialog">${main}<span class="zoomText">+ Zoom</span></button>${canView ? view(id) : ""}</div><div class="thumbs" role="group" aria-label="Choose a product view">${thumbs}</div><dialog class="lightbox" aria-label="Zoomed product view"><button type="button" aria-label="Close zoom" autofocus>Close ×</button><div tabindex="0" role="region" aria-label="Pan enlarged product image"></div></dialog><small>${note}</small></div>`;
+  return `<div class="gallery"><div class="productStage"${canView ? ` data-model="${id}"` : ""}><button class="studio photo" type="button" aria-label="Zoom product image" aria-haspopup="dialog">${main}<span class="zoomText">+ Zoom</span></button>${canView ? surface(id) + dock(id) : ""}</div><div class="thumbs" role="group" aria-label="Choose a product view">${thumbs}</div><dialog class="lightbox" aria-label="Zoomed product view"><button type="button" aria-label="Close zoom" autofocus>Close ×</button><div tabindex="0" role="region" aria-label="Pan enlarged product image"></div></dialog><small>${note}</small></div>`;
 }
 const chapters = [
   [

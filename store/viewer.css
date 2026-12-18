@@ -1,253 +1,46 @@
-.explorer[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  color: #f1f6f4;
-  background: radial-gradient(
-    ellipse at 50% 44%,
-    #283c35 0,
-    #12201c 40%,
-    #0a100e 75%
-  );
-  border: 1px solid #ffffff21;
-  box-shadow: 0 30px 130px #0008;
-  width: min(94vw, 1040px);
-  height: min(92dvh, 930px);
-  max-height: none;
-  max-width: none;
-  border-radius: 25px;
+/* Only requested after intent. Layout and tap targets are in the base stylesheet. */
+[data-inline][data-busy] .spinSurface {
+  cursor: progress;
 }
-.explorer::backdrop {
-  background: #010302da;
-}
-.explorer button {
-  font-size: 0.88rem;
-  font-weight: 650;
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 99px;
-}
-.explorer button:hover,
-.explorer button:focus-visible {
-  background-color: #ffffff13;
-  color: #f5fff8;
-}
-.viewBar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 15px 20px 0 28px;
-}
-#viewTitle {
-  font-size: 1.2rem;
-  font-weight: 720;
-  letter-spacing: -0.04em;
-}
-.viewNote {
-  color: var(--soft);
-  font-size: 0.8rem;
-  border-left: 1px solid #ffffff35;
-  padding-left: 16px;
-}
-.viewClose,
-.viewTools button {
-  display: grid;
-  place-items: center;
-  background: #ffffff0d;
-  color: #e8f3f0;
-  border: 1px solid #ffffff18;
-}
-.viewClose {
-  margin-left: auto;
-}
-.viewSpace {
-  position: relative;
-  isolation: isolate;
-  min-height: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.viewSpace:before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 16%;
-  background: radial-gradient(
-    ellipse 26% 41% at 50% 54%,
-    #000a,
-    transparent 88%
-  );
-}
-.macro .viewSpace:before {
-  opacity: 0;
-}
-.viewSpace canvas,
-.viewSpace img {
-  object-fit: contain;
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-}
-.viewSpace img {
+[data-inline][data-busy] .spinStatus,
+[data-inline][data-flat] .spinStatus {
+  clip-path: none;
+  inset: 10px auto auto 50%;
+  transform: translateX(-50%);
+  background: #08100eef;
+  border-radius: 20px;
+  color: #e9fff3;
+  height: auto;
+  width: max-content;
+  max-width: 64%;
+  padding: 6px 12px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: center;
   pointer-events: none;
 }
-.viewSpace canvas {
-  touch-action: none;
-  cursor: grab;
-  -webkit-user-select: none;
-  user-select: none;
-  outline-offset: -5px;
+[data-inline][data-flat] .spinSurface {
+  cursor: pointer;
 }
-.viewSpace canvas:active {
-  cursor: grabbing;
-}
-.viewTools {
-  position: absolute;
-  right: 20px;
-  display: grid;
-  gap: 10px;
-  align-content: center;
-}
-.viewTools button {
-  background: #111916da;
-}
-.viewLoad {
-  position: absolute;
-  bottom: 14px;
-  border-radius: 99px;
-  background: #0b100ff0;
-  border: 1px solid #ffffff30;
-  font-size: 0.87rem;
-  padding: 8px 16px;
-}
-.viewControls {
-  text-align: center;
-  padding: 0 14px 24px;
-}
-.viewHint {
-  font-size: 0.77rem;
-  color: #b0c4bc;
-  margin-bottom: 10px;
-}
-.viewInfo {
-  font-size: 0.88rem;
-  color: #d4dfdb;
-  margin: 10px auto 0;
-}
-.viewSteps {
-  display: inline-flex;
-  gap: 3px;
-  background: #101916;
-  padding: 4px;
-  border-radius: 99px;
-  border: 1px solid #35413c;
-}
-.viewSteps button {
-  transition: none;
-  padding: 9px 23px;
-}
-.viewSteps button[aria-pressed="true"] {
-  background: var(--green);
-  color: #082214;
-}
-.viewSteps .viewSpin {
-  width: 86px;
-  padding-inline: 0;
+[data-inline] .spinZoom[aria-pressed="true"] {
   color: var(--green);
 }
-@media (max-width: 650px) {
-  .explorer[open] {
-    width: 100vw;
-    height: 100dvh;
-    border: 0;
-    border-radius: 0;
-    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
-  }
-  .viewBar {
-    padding: 12px 14px 0 18px;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .viewNote {
-    display: none;
-  }
-  #viewTitle:after {
-    content: "Reference model";
-    display: block;
-    font-weight: 480;
-    font-size: 0.78rem;
-    color: var(--soft);
-    letter-spacing: 0;
-  }
-  .viewControls {
-    padding: 0 9px 22px;
-  }
-  .viewSteps {
-    width: 100%;
-    max-width: 414px;
-    gap: 2px;
-  }
-  .viewSteps button {
-    flex: auto;
-    padding: 7px 6px;
-    font-size: clamp(0.72rem, 3.35vw, 0.85rem);
-  }
-  .viewSteps .viewSpin {
-    width: auto;
-    min-width: 55px;
-  }
-  .viewTools {
-    bottom: 6px;
-    right: 12px;
-    display: flex;
-    gap: 6px;
-  }
-  .viewTools button {
-    width: 44px;
-    height: 44px;
-  }
-  .viewInfo {
-    max-width: 300px;
-    min-height: 3em;
-    font-size: 0.81rem;
-    text-wrap: balance;
-  }
-  .viewSpace canvas,
-  .viewSpace img {
-    height: calc(100% - 46px);
-  }
+[data-inline] .spinSurface[data-hit] {
+  cursor: pointer;
 }
-@media (max-height: 560px) {
-  .explorer[open] {
-    height: 100dvh;
-    width: 100vw;
-    border-radius: 0;
+[data-inline] .spinSurface:active {
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-inline] .spinSurface canvas {
+    animation: lightOn 0.14s ease-out;
   }
-  .viewBar {
-    padding: 4px 10px 0 16px;
-  }
-  .viewSpace canvas,
-  .viewSpace img {
-    height: 100%;
-  }
-  .viewSteps button {
-    padding: 5px 12px;
-  }
-  .viewControls {
-    padding-bottom: 7px;
-  }
-  .viewHint,
-  .viewInfo {
-    display: none;
-  }
-  .viewSteps .viewSpin {
-    width: auto;
-  }
-  .viewTools {
-    bottom: auto;
-    display: grid;
-    right: 10px;
-    gap: 6px;
+  @keyframes lightOn {
+    from {
+      opacity: 0.85;
+    }
+    to {
+      opacity: 1;
+    }
   }
 }

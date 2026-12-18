@@ -232,6 +232,9 @@ if ($(".gallery")) {
   function select(index) {
     cur = (index + buttons.length) % buttons.length;
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === cur));
+    photo.parentNode.dispatchEvent(
+      new CustomEvent("galleryview", { detail: cur }),
+    );
     const next = frame(buttons[cur].dataset.photo);
     photo.firstElementChild.replaceWith(next);
     next.classList.add("flash");
@@ -252,7 +255,12 @@ if ($(".gallery")) {
     photo.focus({ preventScroll: true });
   };
   $(".gallery").onkeydown = (e) => {
-    if (dialog.open || !["ArrowRight", "ArrowLeft"].includes(e.key)) return;
+    if (
+      e.defaultPrevented ||
+      dialog.open ||
+      !["ArrowRight", "ArrowLeft"].includes(e.key)
+    )
+      return;
     e.preventDefault();
     select(cur + (e.key === "ArrowRight" ? 1 : -1));
     if (e.target.closest(".thumbs"))
@@ -271,21 +279,187 @@ if ($(".gallery")) {
     }
   };
 }
-const openModel = $("[data-model]");
-if (openModel && window.HTMLDialogElement) {
-  openModel.hidden = false;
-  openModel.onclick = async () => {
-    if (openModel.getAttribute("aria-busy") === "true") return;
-    openModel.setAttribute("aria-busy", "true");
-    try {
-      const { openViewer } = await import("./viewer.js");
-      await openViewer(openModel.dataset.model);
-      stat("model_open", openModel.dataset.model);
-    } catch {
-      notice("3D is unavailable. The product images are still available.");
-    } finally {
-      openModel.removeAttribute("aria-busy");
+// Input is attached to the still. Capture the very first gesture even on a cold connection.
+const stage = $("[data-model]");
+if (stage) {
+  const surface = $(".spinSurface"),
+    photo = $(".photo"),
+    status = $(".spinStatus");
+  const held = new Map();
+  let unavailable = false;
+  let viewer,
+    pending,
+    moved = false,
+    warm,
+    delayed;
+  const id = stage.dataset.model,
+    bank = id === "bank";
+  function setActive(active) {
+    if (unavailable) active = false;
+    stage.toggleAttribute("data-inline", active);
+    if (photo) photo.inert = active;
+    if (!active) {
+      held.clear();
+      clearTimeout(warm);
+      warm = 0;
+      viewer?.suspend();
+    } else viewer?.resume();
+  }
+  setActive(true);
+  stage.addEventListener("galleryview", (e) => setActive(e.detail === 0));
+  function load() {
+    if (pending) return pending;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    surface.append(canvas);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/viewer.css";
+    document.head.append(link);
+    const module = import("./viewer.js");
+    const gl =
+      window.DecompressionStream &&
+      window.createImageBitmap &&
+      !(navigator.deviceMemory <= 1) &&
+      canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: true,
+        powerPreference: "low-power",
+      });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12500);
+    const data = gl
+      ? fetch("/studio/nevared-" + id + ".glb.gz", {
+          signal: controller.signal,
+        }).catch(() => null)
+      : null;
+    pending = module
+      .then((m) => m.mount(stage, canvas, gl, data, controller))
+      .then((api) => (viewer = api))
+      .catch(() => {
+        unavailable = true;
+        controller.abort();
+        if (gl && !gl.isContextLost())
+          gl.getExtension("WEBGL_lose_context")?.loseContext();
+        canvas.remove();
+        stage.removeAttribute("data-busy");
+        stage.removeAttribute("data-inline");
+        if (photo) photo.inert = false;
+        notice(
+          "The interactive view is unavailable. You can still view the photos.",
+        );
+      })
+      .finally(() => clearTimeout(timeout));
+    return pending;
+  }
+  let used = false;
+  function send(action, ...args) {
+    if (!stage.hasAttribute("data-inline")) return;
+    if (!used) {
+      used = true;
+      stat("model_open", id);
     }
+    if (viewer) return viewer.act(action, ...args);
+    if (!stage.hasAttribute("data-busy")) {
+      stage.setAttribute("data-busy", "");
+      delayed = setTimeout(() => {
+        status.textContent = "Loading…";
+      }, 180);
+    }
+    load().then((api) => {
+      clearTimeout(delayed);
+      if (stage.hasAttribute("data-busy")) {
+        stage.removeAttribute("data-busy");
+        if (status.textContent === "Loading…") status.textContent = "";
+      }
+      if (api && stage.hasAttribute("data-inline")) api.act(action, ...args);
+    });
+  }
+  for (const [selector, action] of [
+    [".flipBank", "tap"],
+    [".spinOnce", "spin"],
+    [".layers", "layers"],
+    [".spinZoom", "zoom"],
+    [".spinReset", "reset"],
+  ]) {
+    const b = $(selector);
+    if (b) b.onclick = () => send(action);
+  }
+  surface.onkeydown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const keys = {
+      ArrowLeft: ["drag", -15, 0],
+      ArrowRight: ["drag", 15, 0],
+      ArrowUp: ["drag", 0, 10],
+      ArrowDown: ["drag", 0, -10],
+      Home: ["reset"],
+      Escape: ["reset"],
+      "+": ["zoom", 1.18],
+      "=": ["zoom", 1.18],
+      "-": ["zoom", 1 / 1.18],
+    };
+    if (Object.hasOwn(keys, e.key)) {
+      e.preventDefault();
+      send(...keys[e.key]);
+    }
+  };
+  surface.onpointerdown = (e) => {
+    if (e.button !== 0 || held.size >= 2) return;
+    if (!held.size) moved = false;
+    else moved = true;
+    surface.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (e.pointerType === "mouse") load();
+  };
+  const gap = () => {
+    const [[a, b], [c, d]] = [...held.values()];
+    return Math.max(2, Math.hypot(a - c, b - d));
+  };
+  surface.onpointermove = (e) => {
+    if (!held.has(e.pointerId)) {
+      if (viewer) viewer.hover?.(e.clientX, e.clientY);
+      else if (
+        !pending &&
+        !warm &&
+        e.pointerType === "mouse" &&
+        (e.movementX || e.movementY) &&
+        !navigator.connection?.saveData
+      )
+        warm = setTimeout(load, 140);
+      return;
+    }
+    const [x, y] = held.get(e.pointerId),
+      dx = e.clientX - x,
+      dy = e.clientY - y;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    if (!moved && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx))
+      return;
+    moved = true;
+    const last = held.size === 2 ? gap() : 0;
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (last) send("zoom", gap() / last);
+    else
+      send(
+        "drag",
+        (dx * 240) / surface.clientWidth,
+        (dy * 120) / surface.clientHeight,
+      );
+  };
+  surface.onpointerleave = () => {
+    clearTimeout(warm);
+    warm = 0;
+    surface.removeAttribute("data-hit");
+  };
+  surface.onpointerup = surface.onlostpointercapture = (e) =>
+    held.delete(e.pointerId);
+  surface.onpointercancel = (e) => {
+    moved = true;
+    held.delete(e.pointerId);
+  };
+  surface.onclick = (e) => {
+    if (moved && e.detail) return;
+    if (!e.detail || bank) send("tap");
+    else send("tap", e.clientX, e.clientY);
   };
 }
 if ($(".walkthrough")) {

@@ -356,6 +356,7 @@ nav {
     radial-gradient(ellipse 45% 45% at 47% 50%, #427b6057, transparent 90%);
 }
 .machine {
+  aspect-ratio: 1;
   position: relative;
   margin: -2.1% auto 0;
   width: 102%;
@@ -368,25 +369,6 @@ nav {
 .machine picture {
   display: block;
 }
-.caption .openModel[hidden] {
-  display: inline-flex !important;
-  visibility: hidden;
-}
-.caption {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  font-size: 0.86rem;
-  margin-top: 6px;
-  min-height: 44px;
-  color: var(--soft);
-}
-.caption b {
-  color: var(--ink);
-}
-.openModel,
 .playFilm {
   display: inline-flex;
   align-items: center;
@@ -402,19 +384,10 @@ nav {
   color: #f5fff9;
   border-radius: 99px;
 }
-.openModel svg {
-  color: var(--green);
-  width: 20px;
-  height: 20px;
-}
-.openModel:hover,
 .playFilm:hover {
   background: #20382e;
 }
-.openModel[aria-busy="true"] {
-  cursor: progress;
-  opacity: 0.83;
-}
+
 @keyframes appear {
   from {
     transform: translateY(8px);
@@ -516,7 +489,7 @@ nav {
 @media (hover: hover) and (pointer: fine) {
   .item:hover .framed,
   .accessory a:hover .framed,
-  .photo:hover .framed {
+  .photo:not([inert]):hover .framed {
     transform: scale(1.038);
   }
 }
@@ -912,15 +885,7 @@ footer {
   color: #ecf8f2;
   padding: 8px 14px;
 }
-.productStage .openModel {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  background: #0b1211eb;
-}
-.productStage .openModel:hover {
-  background: #20382e;
-}
+
 .thumbs {
   display: flex;
   gap: clamp(6px, 1vw, 12px);
@@ -1477,10 +1442,6 @@ html:has(dialog[open]) {
     left: 0;
     margin: 0 auto;
   }
-  .caption {
-    margin-top: 0;
-    gap: 16px;
-  }
   .hero .plain {
     font-size: 0.9rem;
   }
@@ -1535,16 +1496,12 @@ html:has(dialog[open]) {
   .pitch small {
     font-size: 0.75rem;
   }
-  .caption {
-    font-size: 0.78rem;
-  }
   .hero .plain svg {
     display: none;
   }
   .showcase {
     width: min(85vw, 350px);
   }
-  .openModel,
   .playFilm {
     font-size: 0.8rem;
     gap: 7px;
@@ -1641,18 +1598,6 @@ html:has(dialog[open]) {
   .productStage .framed {
     aspect-ratio: 1.25;
   }
-  .productStage .openModel {
-    right: 8px;
-    bottom: 8px;
-    padding: 9px 12px;
-    gap: 5px;
-  }
-  .productStage .openModel svg {
-    width: 17px;
-  }
-  .productStage .openModel span {
-    font-size: 0.76rem;
-  }
   .zoomText {
     bottom: 13px;
     left: 10px;
@@ -1680,16 +1625,6 @@ html:has(dialog[open]) {
   }
   .pitch .actions {
     margin: 16px 0 10px;
-  }
-  .caption {
-    font-size: 0.71rem;
-    gap: 10px;
-  }
-  .caption .openModel {
-    padding-inline: 11px;
-  }
-  .productStage .openModel {
-    padding-inline: 8px;
   }
   .product .price {
     gap: 10px;
@@ -1828,5 +1763,212 @@ html:has(dialog[open]) {
   }
   .policyPage h2 {
     break-after: avoid;
+  }
+}
+
+/* The product stays in its original layout, even during the first drag. */
+.spinSurface,
+.spinDock,
+.spinReset,
+.spinZoom,
+.spinStatus,
+.photo[inert] .zoomText {
+  display: none;
+}
+[data-inline] .spinSurface {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  outline-offset: -4px;
+}
+[data-inline] .spinSurface:active {
+  cursor: grabbing;
+}
+[data-inline] .spinDock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 100%;
+  margin: 6px auto 0;
+  gap: 5px;
+  position: relative;
+  color: #c9d5d0;
+  font-size: 0.82rem;
+  line-height: 1.15;
+  font-weight: 630;
+}
+.showcase:not([data-inline]) {
+  padding-bottom: 50px;
+}
+.productStage .spinDock {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  background: #0b1110e8;
+  border: 1px solid #ffffff19;
+  border-radius: 32px;
+  font-size: 0.77rem;
+  gap: 0;
+}
+.spinDock button,
+[data-inline] .spinReset,
+[data-inline] .spinZoom {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  border-radius: 30px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.spinOnce svg {
+  color: var(--green);
+}
+.spinDock:has(.layers) .spinOnce:after {
+  content: "";
+  width: 1px;
+  height: 13px;
+  background: #ffffff3d;
+  margin-left: 8px;
+}
+.spinDock:has(.layers) .spinOnce {
+  padding-right: 0;
+}
+.spinDock .flipBank {
+  color: var(--green);
+  font-weight: 720;
+}
+
+.spinDock .layers {
+  padding: 0;
+  color: #d7e9e1;
+}
+.productStage .spinOnce {
+  padding-left: 16px;
+}
+.productStage .flipBank {
+  padding-inline: 9px;
+}
+.spinDock button:hover,
+.spinDock [aria-pressed="true"]:not(.flipBank) {
+  background: #ffffff0f;
+  color: var(--green);
+}
+.spinDock .flipBank:hover {
+  color: #baffe0;
+}
+.spinDock .flipBank[aria-pressed="true"] svg {
+  transform: rotate(180deg);
+}
+[data-inline] .spinReset,
+[data-inline] .spinZoom {
+  position: absolute;
+  top: 10px;
+  background: #0a100edb;
+  border: 1px solid #ffffff20;
+  padding: 0;
+  right: 10px;
+}
+.productStage .spinReset {
+  left: 10px;
+  right: auto;
+}
+[data-inline] .spinStatus {
+  display: block;
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.spinSurface canvas,
+.spinSurface img {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.productStage .spinSurface {
+  overflow: hidden;
+}
+.productStage .spinSurface canvas,
+.productStage .spinSurface img,
+.productStage[data-model] .framed picture img,
+.productStage[data-inline] .framed img {
+  height: calc(100% - 35px);
+  top: -6px;
+}
+[data-inline][data-rendered] .machine picture,
+.productStage[data-inline][data-rendered] .photo img {
+  visibility: hidden;
+}
+@media (max-width: 980px) {
+  .spinDock button {
+    padding-inline: 9px;
+  }
+  .productStage .spinDock {
+    bottom: 6px;
+  }
+}
+@media (max-width: 590px) {
+  [data-inline] .spinDock {
+    font-size: 0.76rem;
+    gap: 0;
+    margin-top: 0;
+  }
+  .showcase:not([data-inline]) {
+    padding-bottom: 44px;
+  }
+
+  .spinDock button {
+    gap: 5px;
+  }
+  .productStage .spinDock {
+    font-size: 0.73rem;
+    bottom: 4px;
+  }
+  .productStage .spinSurface canvas,
+  .productStage .spinSurface img,
+  .productStage[data-model] .framed picture img,
+  .productStage[data-inline] .framed img {
+    height: calc(100% - 41px);
+    top: -3px;
+  }
+  [data-inline] .spinReset,
+  [data-inline] .spinZoom {
+    top: 6px;
+  }
+}
+@media (max-width: 365px) {
+  [data-inline] .spinDock {
+    font-size: 0.71rem;
+  }
+  .productStage .spinOnce,
+  .productStage .flipBank {
+    padding-inline: 7px;
+  }
+  .spinDock button {
+    padding-inline: 6px;
+  }
+  .spinDock .spinOnce svg {
+    display: none;
   }
 }

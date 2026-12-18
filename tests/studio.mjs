@@ -98,27 +98,29 @@ async function idle(p) {
   );
   return t;
 }
-async function open(p) {
-  await p.locator(".openModel").click();
-  await p.waitForSelector(".viewControls:visible");
-}
-async function close(p) {
-  await p.locator(".viewClose").click();
-  await p.locator(".explorer").waitFor({ state: "detached" });
+async function assertInline(p) {
+  const surface = p.locator(".spinSurface");
+  assert.equal(await surface.isVisible(), true);
   assert.equal(
-    await p.evaluate(
-      () => document.activeElement === document.querySelector(".openModel"),
-    ),
-    true,
+    await p.locator("dialog[open], .openModel, .explorer, .release").count(),
+    0,
   );
-  await secure(p);
+  assert.doesNotMatch(
+    await p.locator("[data-model]").innerText(),
+    /View in 3D|Release battery|Return battery/i,
+  );
+  return surface;
 }
 async function checkModel(p, id, reduced = false) {
   await visit(p, path(id));
-  await open(p);
-  const canvas = p.locator(".explorer canvas");
-  assert(await canvas.isVisible(), "Expected WebGL for " + id);
-  await p.waitForFunction(() => studioChecks.frames > 0);
+  const surface = await assertInline(p),
+    stage = p.locator("[data-model]");
+  const box = await stage.boundingBox();
+  await surface.click();
+  await p.waitForSelector("[data-inline][data-rendered] canvas");
+  assert.equal(await surface.getAttribute("aria-pressed"), "true");
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  assert.equal((await stage.boundingBox()).height, box.height);
   assert.deepEqual(
     await p.evaluate(() =>
       performance
@@ -128,55 +130,64 @@ async function checkModel(p, id, reduced = false) {
     ),
     ["/studio/nevared-" + id + ".glb.gz"],
   );
+  if (!reduced) await pause(1170);
   const frameCount = await idle(p);
-  const bounds = await canvas.boundingBox();
-  assert(bounds.width > 245 && bounds.height > 180);
-  assert.equal(await p.locator(".viewSpin").isVisible(), !reduced);
-  await p.locator('[data-view="1"]').click();
-  await p.waitForFunction((n) => studioChecks.frames > n, frameCount);
-  if (reduced) assert.equal(await idle(p), frameCount + 1);
-  else {
-    await pause(1350);
-    assert((await idle(p)) > frameCount + 2);
-  }
+  if (!reduced) assert(frameCount > 3);
+  await surface.click();
+  assert.equal(await surface.getAttribute("aria-pressed"), "false");
+  if (!reduced) await pause(880);
+  else assert.equal(await idle(p), frameCount + 1);
   const before = await p.evaluate(() => studioChecks.frames);
-  await canvas.focus();
+  await surface.focus();
   await p.keyboard.press("ArrowLeft");
   await p.keyboard.press("+");
   await p.waitForFunction((n) => studioChecks.frames > n, before);
+  assert.equal(
+    await p.locator(".spinZoom").getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.equal(
+    await p.locator(".thumbs button").first().getAttribute("aria-pressed"),
+    "true",
+  );
+  await p.locator(".spinZoom").click();
+  const bounds = await surface.boundingBox();
+  assert(bounds.width > 240 && bounds.height > 180);
   const x = bounds.x + bounds.width * 0.45,
     y = bounds.y + bounds.height * 0.46;
   await p.mouse.move(x, y);
   await p.mouse.down();
-  await p.mouse.move(x + 75, y - 22, { steps: 4 });
+  await p.mouse.move(x + 75, y - 12, { steps: 5 });
   await p.mouse.up();
-  await p.locator('[data-action="minus"]').click();
-  await p.locator('[data-view="2"]').click();
   assert.equal(
-    await p.locator('[data-view="2"]').getAttribute("aria-pressed"),
-    "true",
+    await surface.getAttribute("aria-pressed"),
+    "false",
+    "drag also activated the battery",
   );
-  if (!reduced) {
-    await p.locator(".viewSpin").click();
-    await pause(250);
+  if (id !== "bank") {
+    await p.locator(".layers").click();
     assert.equal(
-      await p.locator(".viewSpin").getAttribute("aria-pressed"),
+      await p.locator(".layers").getAttribute("aria-pressed"),
       "true",
     );
-    await p.locator(".viewSpin").click();
-    await idle(p);
   }
-  await p.locator('[data-action="reset"]').click();
+  await p.locator(".spinReset").click();
+  await p.locator(".spinOnce").click();
   assert.equal(
-    await p.locator('[data-view="0"]').getAttribute("aria-pressed"),
-    "true",
+    await p.locator(".spinOnce").getAttribute("aria-pressed"),
+    String(!reduced),
   );
+  if (!reduced) {
+    await pause(170);
+    await p.locator(".spinOnce").click();
+  }
+  await idle(p);
   if (id === 8 && !reduced) {
     await secure(p);
     await p.evaluate(axe);
     const issues = await p.evaluate(async () =>
       (
-        await window.axe.run(document.querySelector(".explorer"), {
+        await window.axe.run(document.querySelector(".productStage"), {
           runOnly: {
             type: "tag",
             values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
@@ -186,11 +197,92 @@ async function checkModel(p, id, reduced = false) {
     );
     assert.deepEqual(issues, []);
   }
-  await close(p);
+  await p.locator(".thumbs button").last().click();
+  assert.equal(await surface.isVisible(), false);
+  await p.locator(".photo").click();
+  await p.locator(".lightbox[open] button").click();
+  await p.locator(".thumbs button").first().click();
+  await assertInline(p);
+  await secure(p);
   console.log(
     id,
     reduced ? "reduced motion" : "animated",
-    "model, keyboard, drag, zoom, idle, focus passed",
+    "inline tap, return, drag, zoom, keyboard, idle and gallery passed",
+  );
+}
+async function home(p) {
+  await visit(p, "/");
+  const surface = await assertInline(p),
+    stage = p.locator(".showcase");
+  const bounds = await surface.boundingBox();
+  // Independent screen-space landmarks measured on the initial eight-slot hero.
+  const coordinates = [
+    [0.282, 0.794],
+    [0.455, 0.843],
+    [0.283, 0.846],
+    [0.417, 0.921],
+    [0.279, 0.654],
+    [0.454, 0.699],
+    [0.28, 0.707],
+    [0.455, 0.753],
+  ];
+  for (const [index, [x, y]] of coordinates.entries()) {
+    if (index > 0) {
+      await p.reload();
+      await p.waitForSelector("body[data-ready]");
+    }
+    await surface.tap({
+      position: { x: x * bounds.width, y: y * bounds.height },
+    });
+    await p.waitForSelector("[data-rendered] canvas");
+    assert.equal(
+      await stage.getAttribute("data-bay"),
+      String(index + 1),
+      "Select the exact battery on the first tap",
+    );
+    await surface.tap();
+    assert.equal(await surface.getAttribute("aria-pressed"), "false");
+    await assertInline(p);
+  }
+  await surface.focus();
+  await p.keyboard.press("Enter");
+  assert.equal(await surface.getAttribute("aria-pressed"), "true");
+  await p.keyboard.press("Space");
+  assert.equal(await surface.getAttribute("aria-pressed"), "false");
+  await secure(p);
+  console.log(
+    "All eight homepage battery positions, return tap and keyboard activation passed",
+  );
+}
+async function coldDrag(p) {
+  await visit(p, "/");
+  const surface = await assertInline(p);
+  const r = await surface.boundingBox(),
+    x = r.x + r.width * 0.43,
+    y = r.y + r.height * 0.46;
+  await p.route("**/*.glb.gz", async (route) => {
+    await pause(325);
+    await route.continue();
+  });
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + 120, y - 10, { steps: 5 });
+  await p.mouse.up();
+  await p.waitForSelector("[data-rendered] canvas");
+  assert.equal(await surface.getAttribute("aria-pressed"), "false");
+  assert.equal(await p.locator(".spinReset").isVisible(), true);
+  await p.unroute("**/*.glb.gz");
+  await p.locator(".spinOnce").click();
+  await p.evaluate(() =>
+    scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: "instant",
+    }),
+  );
+  await idle(p);
+  await secure(p);
+  console.log(
+    "First drag through delayed download and offscreen suspension passed",
   );
 }
 async function video(p, w) {
@@ -239,11 +331,13 @@ try {
       id !== 8 && id !== "bank",
     );
   await checkModel(slim, 8, true);
+  await home(slim);
+  await coldDrag(wide);
   await video(wide, 900);
   await video(slim, 600);
   for (const id of [32, 48]) {
     await visit(slim, path(id));
-    assert.equal(await slim.locator(".openModel").count(), 0);
+    assert.equal(await slim.locator(".spinSurface").count(), 0);
     await slim.locator(".thumbs button").last().click();
     await slim.locator(".photo").click();
     assert.equal(
@@ -255,12 +349,10 @@ try {
   }
   const low = await page(320, true, true);
   await visit(low, "/");
-  await open(low);
-  assert(await low.locator(".still").isVisible());
-  await low.locator(".viewSteps button").nth(1).click();
-  await low.locator(".still").evaluate((i) => i.decode());
+  await low.locator(".spinSurface").tap();
+  await low.waitForSelector("[data-flat][data-rendered] .spinSurface img");
   assert.equal(
-    await low.locator(".still").getAttribute("src"),
+    await low.locator(".spinSurface img").getAttribute("src"),
     "/studio/8-front-840.webp",
   );
   assert.equal(
@@ -271,22 +363,25 @@ try {
     ),
     false,
   );
-  await close(low);
+  await secure(low);
   await wide.route("**/*.glb.gz", (r) => r.abort());
   await visit(wide, path(4));
-  await open(wide);
-  assert(await wide.locator(".still").isVisible());
-  await close(wide);
+  await wide.locator(".spinSurface").click();
+  await wide.waitForSelector("[data-flat][data-rendered] .spinSurface img");
   await wide.unroute("**/*.glb.gz");
   await visit(wide, path(8));
-  await open(wide);
+  await wide.locator(".spinSurface").click();
+  await wide.waitForSelector("[data-rendered] canvas");
   await wide
     .locator("canvas")
     .evaluate((c) =>
       c.getContext("webgl2").getExtension("WEBGL_lose_context")?.loseContext(),
     );
-  await wide.locator(".still").waitFor({ state: "visible" });
-  await close(wide);
+  await wide.waitForSelector("[data-flat]");
+  assert(await wide.locator(".photo img").isVisible());
+  await wide.locator(".spinOnce").click();
+  await wide.waitForSelector("[data-flat][data-rendered] .spinSurface img");
+  await secure(wide);
   assert.deepEqual(errors, []);
   console.log(
     browser.browserType().name(),
