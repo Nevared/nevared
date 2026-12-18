@@ -1,3 +1,10 @@
+import {
+  cardImage,
+  flagship,
+  gallery,
+  heroPreload,
+  walkthrough,
+} from "./studio.mjs";
 import config from "../pricing.json" with { type: "json" };
 import { details, extras, dollars as money, contact } from "./catalog.js";
 import { groups, policies, shippingNotice } from "./policies.mjs";
@@ -51,8 +58,6 @@ const logo = `<a class="logo" href="/" aria-label="NevaRed home"><span></span>Ne
 const direct = `${contact.email ? `<a href="mailto:${contact.email}">${contact.email}</a>` : ""}${contact.phone ? `<a href="tel:${contact.phone.replace(/[^\d+]/g, "")}">${contact.phone}</a>` : ""}`;
 const btn = (url, text, secondary = false) =>
   `<a class="btn ${secondary ? "ghost" : ""}" href="${url}">${text} ${arrow}</a>`;
-const img = (id, alt, eager = false) =>
-  `<img width="600" height="600" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} src="/media/${id}.webp" alt="${alt}">`;
 const faq = (items) =>
   items
     .map(
@@ -78,16 +83,21 @@ export const pages = {};
 function page(path, title, desc, body, product) {
   const url = "https://nevared.com/" + (path ? path + "/" : "");
   const photo =
-    "https://nevared.com/media/" + (product?.photo || "flagship") + ".webp";
+    "https://nevared.com/" +
+    (product?.slots >= 32
+      ? "media/mark.png"
+      : "studio/" +
+        (product ? (product.slots || "bank") + "-main" : "8-hero") +
+        "-1280.webp");
   const meta = product
     ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: product.name, description: desc, url, image: photo, brand: { "@type": "Brand", name: "NevaRed" }, ...(product.slots ? { additionalProperty: { "@type": "PropertyValue", name: "Docking bays", value: product.slots } } : {}) })}</script>`
     : "";
   pages[path] =
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | NevaRed</title><meta name="description" content="${desc}"><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/media/mark.png"><link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:title" content="${title} | NevaRed"><meta property="og:description" content="${desc}"><meta property="og:image" content="${photo}"><meta property="og:url" content="${url}"><meta property="og:type" content="website">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | NevaRed</title><meta name="description" content="${desc}"><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/studio/bolt.svg">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:title" content="${title} | NevaRed"><meta property="og:description" content="${desc}"><meta property="og:image" content="${photo}"><meta property="og:url" content="${url}"><meta property="og:type" content="website">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
 }
 const stationLink = (s) => "/stations/" + s + "/";
 const cards = (list, cols = 3) =>
-  `<div class="cards c${cols}">${list.map(({ slots: s, preorder }) => `<a class="item" href="${stationLink(s)}"><div class="studio">${img(s + "-card", "NevaRed " + s + " station with " + s + " bays")}<small>${s} slots</small></div><div class="line"><h3>NevaRed ${s}</h3>${arrow}</div><p>${details[s][0]} · ${s > 8 ? "Est. " : ""}${money(preorder)}</p></a>`).join("")}</div>`;
+  `<div class="cards c${cols}">${list.map(({ slots: s, preorder }) => `<a class="item" href="${stationLink(s)}"><div class="studio">${cardImage(s, "NevaRed " + s + " station with " + s + " bays", cols)}<small>${s} slots</small></div><div class="line"><h3>NevaRed ${s}</h3>${arrow}</div><p>${details[s][0]} · ${s > 8 ? "Est. " : ""}${money(preorder)}</p></a>`).join("")}</div>`;
 const topic = (label, h, copy = "", action = "") =>
   `<div class="sectionHead"><div><div class="kicker">${label}</div><h2>${h}</h2>${copy ? `<p>${copy}</p>` : ""}</div>${action}</div>`;
 const block = (content, cl = "") =>
@@ -157,26 +167,8 @@ const operator = `<div class="split operator"><div><div class="kicker">NevaRed O
 const closing = block(
   `<div class="cta"><div><div class="kicker">Find your fit</div><h2>Ready for your first station?</h2></div>${btn("/stations/", "Shop stations")}</div>`,
 );
-const hero = `<section class="hero"><div class="wrap heroGrid"><div class="pitch"><div class="kicker"><i></i> Power bank rental stations</div><h1>Your stations.<br>Your prices.<br><em>Your business.</em></h1><p>Give guests power on the move. Own the equipment, choose your locations and build a rental network at your pace.</p><div class="actions">${btn("/stations/8/", "NevaRed 8 · $" + stations[0].preorder)}<a class="plain" href="/stations/">Shop stations ${arrow}</a></div><small>Preorder price · ${batch} target batch<br><a class="shipLink" href="/shipping/">Allow up to 2 months from payment to ship</a></small></div>
-<div class="showcase"><div class="orbit"></div><div class="machine">${img("flagship", "Black eight-slot tabletop station with green docks and tilted touchscreen", true)}</div><div class="caption"><b>NevaRed 8</b><span>08 docks &nbsp; / &nbsp; 10.1″ display</span></div></div></div></section>`;
-const steps = [
-  ["rent", "Rent", "Guests review the rate and authorize payment."],
-  [
-    "charge",
-    "Charge",
-    "A portable power bank keeps their phone charging as they move.",
-  ],
-  [
-    "return",
-    "Return",
-    "Guests dock the pack at an eligible station and confirm the rental has ended.",
-  ],
-  [
-    "protect",
-    "NevaRed Protection",
-    "Operators set a return deadline and a disclosed replacement charge. Collection requires consent and may fail.",
-  ],
-];
+const hero = `<section class="hero"><div class="wrap heroGrid"><div class="pitch"><div class="kicker"><i></i> Power bank rental stations</div><h1>Your station.<br><em>Your business.</em></h1><p>Own the station. Set your rental price. Give guests a way to charge their phones on the go.</p><div class="actions">${btn("/stations/8/", "NevaRed 8 · $" + stations[0].preorder)}<a class="plain" href="/stations/">Shop stations ${arrow}</a></div><small>Preorder price · ${batch} target batch<br><a class="shipLink" href="/shipping/">Allow up to 2 months from payment to ship</a></small></div>
+${flagship}</div></section>`;
 page(
   "",
   "Power bank rental stations for your venue",
@@ -190,14 +182,7 @@ page(
         btn("/stations/", "All seven stations", true),
       ) + cards(stations.slice(0, 2), 2),
     ) +
-    block(
-      topic(
-        "The rental experience",
-        "Power on the move.",
-        "Planned rental flow · Concept illustrations",
-      ) +
-        `<div class="steps">${steps.map(([id, h, t], i) => `<article>${img(id, h + " illustration")}<small>0${i + 1}</small><h3>${h}</h3><p>${t}</p></article>`).join("")}</div>`,
-    ) +
+    block(walkthrough, "rental") +
     block(topic("Revenue calculator", "Run your numbers.") + calc) +
     block(operator) +
     block(
@@ -234,7 +219,7 @@ page(
       "Compare four to 48 slots. The 4 and 8 have preorder pricing. Larger stations require a configuration quote. " +
         shippingNotice,
     ) +
-      cards(stations) +
+      `<div class="lineup"><h2>Countertop stations</h2>${cards(stations.slice(0, 2), 2)}${cards(stations.slice(2, 5))}<h2>Floor kiosks</h2>${cards(stations.slice(5), 2)}</div>` +
       faq([
         [
           "Preorder and future pricing",
@@ -244,8 +229,6 @@ page(
   ),
 );
 
-const gallery = (id, name, labels) =>
-  `<div class="gallery"><button class="studio photo" aria-label="Zoom product image">${img(id + "-0", name + " · " + labels[0], true)}<span>+ Zoom</span></button><div class="thumbs">${labels.map((l, i) => `<button data-image="${id}-${i}" aria-pressed="${!i}">${img(id === 8 && i === 2 ? "flagship" : id + "-" + i, name + " · " + l)}</button>`).join("")}</div><dialog aria-label="Zoomed product view"><button aria-label="Close zoom">Close ×</button><div>${img(id + "-0", name)}</div></dialog><small>Reference images. Screen graphics, finish and reader may vary by configuration.</small></div>`;
 const quantity = (id, text) =>
   `<form class="add" data-id="${id}"><label>Quantity<input type="number" min="1" max="999" required value="1" name="qty"></label><button class="btn">${text} ${arrow}</button></form>`;
 const shipping =
@@ -290,7 +273,7 @@ for (let { slots: s, preorder } of stations) {
     "stations/" + s,
     name + " · " + s + "-slot power bank station",
     copy,
-    block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p>${copy}</p><div class="price">${money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
+    block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p class="productIntro">${copy}</p><div class="price">${money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
 ${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? batch + " target batch. Review shipping and availability before payment." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
 ${faq([
   [
@@ -316,7 +299,7 @@ ${faq([
         topic("Compare", "Explore other stations.") +
           cards(stations.filter((x) => x.slots !== s).slice(0, 3)),
       ),
-    { name, photo: s + "-0", slots: s },
+    { name, slots: s },
   );
 }
 const packText =
@@ -336,7 +319,7 @@ page(
         .slice(0, -1)
         .map(
           ([k, v], i) =>
-            `<article class="panel accessory">${i < 3 ? `<a class="studio" href="/accessories/power-bank/">${img("bank-card", "Reference replacement battery")}<small>× ${[1, 5, 10][i]}</small></a>` : ""}<h2>${v}</h2><p>${[packText, "Request a small replenishment kit for a single venue.", "Compare bulk replacements for matching docks.", "Match input, polarity, connector and US plug to your station label.", "Confirm base dimensions, mounting and stability before ordering.", "Check reader certification, processor and mounting location for your region."][i]}</p>${quantity(k, "Add for quote")}</article>`,
+            `<article class="panel accessory">${i < 3 ? `<a class="studio" href="/accessories/power-bank/">${cardImage("bank", "Reference replacement battery", 3)}<small>× ${[1, 5, 10][i]}</small></a>` : ""}<h2>${v}</h2><p>${[packText, "Request a small replenishment kit for a single venue.", "Compare bulk replacements for matching docks.", "Match input, polarity, connector and US plug to your station label.", "Confirm base dimensions, mounting and stability before ordering.", "Check reader certification, processor and mounting location for your region."][i]}</p>${quantity(k, "Add for quote")}</article>`,
         )
         .join("")}</div>`,
   ),
@@ -348,7 +331,7 @@ page(
   block(
     `<div class="split product">${gallery("bank", "Power bank", ["Black cable side", "Green cable side example", "Green front example"])}<div>${head("Accessories", "Replacement power bank", packText)}<p>6,000 mAh reference pack · 141 × 68 × 17 mm · USB-C, Micro-USB and Lightning. Confirm cable output and color before ordering. Green is a finish example.</p>${quantity("bank", "Add for quote")}<p>Replacement pricing is separate from any non-return charge to a renter. Shipping eligibility depends on lithium battery restrictions. ${shippingNotice}</p>${btn("/accessories/", "Five and ten packs", true)}</div></div>`,
   ),
-  { name: "Replacement power bank", photo: "bank-0" },
+  { name: "Replacement power bank" },
 );
 page(
   "calculator",

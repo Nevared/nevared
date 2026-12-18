@@ -148,6 +148,10 @@ if ($("#cart")) {
             .map((a) => a.join("-"))
             .join(","),
       );
+  const cartPhoto = (id) =>
+    +id >= 32
+      ? `<span class="cartPic"><img src="/studio/${id}-0-tn.webp" alt=""><svg class="applied" aria-hidden="true"><image width="100%" height="100%" href="/studio/${id}-0.svg"/></svg></span>`
+      : `<img class="cartBank" src="/studio/${id}-main-148.webp" alt="">`;
   function draw() {
     let sum = 0,
       rows = Object.entries(cart)
@@ -159,7 +163,7 @@ if ($("#cart")) {
                 ? "bank"
                 : null;
           sum += (price || 0) * q;
-          return `<div class="cartRow">${pic ? `<img src="/media/${pic}-card.webp" alt="">` : '<span class="emptyPic"></span>'}<div>${names[id]}${!price || +id > 8 ? " · Quote" : ""}<button data-remove="${id}">Remove</button></div><input type="number" aria-label="${names[id]} quantity" min="1" max="999" value="${q}" data-qty="${id}"><b>${price ? dollars(q * price) : "By quote"}</b></div>`;
+          return `<div class="cartRow">${pic ? cartPhoto(pic) : '<span class="emptyPic"></span>'}<div>${names[id]}${!price || +id > 8 ? " · Quote" : ""}<button data-remove="${id}">Remove</button></div><input type="number" aria-label="${names[id]} quantity" min="1" max="999" value="${q}" data-qty="${id}"><b>${price ? dollars(q * price) : "By quote"}</b></div>`;
         })
         .join("");
     $("#cart").innerHTML = rows
@@ -212,44 +216,355 @@ if ($("#plan")) {
   };
 }
 if ($(".gallery")) {
-  const buttons = all(".thumbs button"),
-    dialog = $("dialog"),
-    photo = $(".photo img");
+  const buttons = all(".thumbs button");
+  const dialog = $(".lightbox");
+  const photo = $(".photo");
   let cur = 0,
-    x = 0;
+    x = 0,
+    y = 0;
+  function frame(src) {
+    const el = buttons[cur].firstElementChild.cloneNode(true);
+    const img = el.querySelector("img");
+    img.loading = "eager";
+    img.src = src;
+    return el;
+  }
   function select(index) {
     cur = (index + buttons.length) % buttons.length;
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === cur));
-    for (const el of [photo, $("dialog img")]) {
-      el.src = buttons[cur].firstChild.src;
-      el.alt = buttons[cur].firstChild.alt;
-    }
-    photo.classList.remove("flash");
-    void photo.offsetWidth;
-    photo.classList.add("flash");
+    photo.parentNode.dispatchEvent(
+      new CustomEvent("galleryview", { detail: cur }),
+    );
+    const next = frame(buttons[cur].dataset.photo);
+    photo.firstElementChild.replaceWith(next);
+    next.classList.add("flash");
   }
   buttons.forEach((b, i) => (b.onclick = () => select(i)));
-  $(".photo").onclick = () => {
+  photo.onclick = () => {
+    const area = dialog.querySelector("div");
+    area.replaceChildren(frame(buttons[cur].dataset.zoom));
     dialog.showModal();
-    const area = $("dialog div");
     area.scrollTo(
       (area.scrollWidth - area.clientWidth) / 2,
       (area.scrollHeight - area.clientHeight) / 2,
     );
   };
-  $("dialog button").onclick = () => dialog.close();
-  $(".gallery").onkeydown = (e) => {
-    if (!dialog.open && ["ArrowRight", "ArrowLeft"].includes(e.key))
-      select(cur + (e.key === "ArrowRight" ? 1 : -1));
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclose = () => {
+    dialog.querySelector("div").replaceChildren();
+    photo.focus({ preventScroll: true });
   };
-  $(".photo").ontouchstart = (e) => (x = e.touches[0].clientX);
-  $(".photo").ontouchend = (e) => {
-    const d = x - e.changedTouches[0].clientX;
-    if (Math.abs(d) > 38) {
+  $(".gallery").onkeydown = (e) => {
+    if (
+      e.defaultPrevented ||
+      dialog.open ||
+      !["ArrowRight", "ArrowLeft"].includes(e.key)
+    )
+      return;
+    e.preventDefault();
+    select(cur + (e.key === "ArrowRight" ? 1 : -1));
+    if (e.target.closest(".thumbs"))
+      buttons[cur].focus({ preventScroll: true });
+  };
+  photo.ontouchstart = (e) => {
+    x = e.touches[0].clientX;
+    y = e.touches[0].clientY;
+  };
+  photo.ontouchend = (e) => {
+    const dx = x - e.changedTouches[0].clientX;
+    const dy = y - e.changedTouches[0].clientY;
+    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       e.preventDefault();
-      select(cur + Math.sign(d));
+      select(cur + Math.sign(dx));
     }
   };
+}
+// Input is attached to the still. Capture the very first gesture even on a cold connection.
+const stage = $("[data-model]");
+if (stage) {
+  const surface = $(".spinSurface"),
+    photo = $(".photo"),
+    status = $(".spinStatus");
+  const held = new Map();
+  let unavailable = false;
+  let viewer,
+    pending,
+    moved = false,
+    warm,
+    delayed;
+  const id = stage.dataset.model,
+    bank = id === "bank";
+  function setActive(active) {
+    if (unavailable) active = false;
+    stage.toggleAttribute("data-inline", active);
+    if (photo) photo.inert = active;
+    if (!active) {
+      held.clear();
+      clearTimeout(warm);
+      warm = 0;
+      viewer?.suspend();
+    } else viewer?.resume();
+  }
+  setActive(true);
+  stage.addEventListener("galleryview", (e) => setActive(e.detail === 0));
+  function load() {
+    if (pending) return pending;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    surface.append(canvas);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/viewer.css";
+    document.head.append(link);
+    const module = import("./viewer.js");
+    const gl =
+      window.DecompressionStream &&
+      window.createImageBitmap &&
+      !(navigator.deviceMemory <= 1) &&
+      canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: true,
+        powerPreference: "low-power",
+      });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12500);
+    const data = gl
+      ? fetch("/studio/nevared-" + id + ".glb.gz", {
+          signal: controller.signal,
+        }).catch(() => null)
+      : null;
+    pending = module
+      .then((m) => m.mount(stage, canvas, gl, data, controller))
+      .then((api) => (viewer = api))
+      .catch(() => {
+        unavailable = true;
+        controller.abort();
+        if (gl && !gl.isContextLost())
+          gl.getExtension("WEBGL_lose_context")?.loseContext();
+        canvas.remove();
+        stage.removeAttribute("data-busy");
+        stage.removeAttribute("data-inline");
+        if (photo) photo.inert = false;
+        notice(
+          "The interactive view is unavailable. You can still view the photos.",
+        );
+      })
+      .finally(() => clearTimeout(timeout));
+    return pending;
+  }
+  let used = false;
+  function send(action, ...args) {
+    if (!stage.hasAttribute("data-inline")) return;
+    if (!used) {
+      used = true;
+      stat("model_open", id);
+    }
+    if (viewer) return viewer.act(action, ...args);
+    if (!stage.hasAttribute("data-busy")) {
+      stage.setAttribute("data-busy", "");
+      delayed = setTimeout(() => {
+        status.textContent = "Loading…";
+      }, 180);
+    }
+    load().then((api) => {
+      clearTimeout(delayed);
+      if (stage.hasAttribute("data-busy")) {
+        stage.removeAttribute("data-busy");
+        if (status.textContent === "Loading…") status.textContent = "";
+      }
+      if (api && stage.hasAttribute("data-inline")) api.act(action, ...args);
+    });
+  }
+  for (const [selector, action] of [
+    [".flipBank", "tap"],
+    [".spinOnce", "spin"],
+    [".layers", "layers"],
+    [".spinZoom", "zoom"],
+    [".spinReset", "reset"],
+  ]) {
+    const b = $(selector);
+    if (b) b.onclick = () => send(action);
+  }
+  surface.onkeydown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const keys = {
+      ArrowLeft: ["drag", -15, 0],
+      ArrowRight: ["drag", 15, 0],
+      ArrowUp: ["drag", 0, 10],
+      ArrowDown: ["drag", 0, -10],
+      Home: ["reset"],
+      Escape: ["reset"],
+      "+": ["zoom", 1.18],
+      "=": ["zoom", 1.18],
+      "-": ["zoom", 1 / 1.18],
+    };
+    if (Object.hasOwn(keys, e.key)) {
+      e.preventDefault();
+      send(...keys[e.key]);
+    }
+  };
+  surface.onpointerdown = (e) => {
+    if (e.button !== 0 || held.size >= 2) return;
+    if (!held.size) moved = false;
+    else moved = true;
+    surface.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (e.pointerType === "mouse") load();
+  };
+  const gap = () => {
+    const [[a, b], [c, d]] = [...held.values()];
+    return Math.max(2, Math.hypot(a - c, b - d));
+  };
+  surface.onpointermove = (e) => {
+    if (!held.has(e.pointerId)) {
+      if (viewer) viewer.hover?.(e.clientX, e.clientY);
+      else if (
+        !pending &&
+        !warm &&
+        e.pointerType === "mouse" &&
+        (e.movementX || e.movementY) &&
+        !navigator.connection?.saveData
+      )
+        warm = setTimeout(load, 140);
+      return;
+    }
+    const [x, y] = held.get(e.pointerId),
+      dx = e.clientX - x,
+      dy = e.clientY - y;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    if (!moved && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx))
+      return;
+    moved = true;
+    const last = held.size === 2 ? gap() : 0;
+    held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (last) send("zoom", gap() / last);
+    else
+      send(
+        "drag",
+        (dx * 240) / surface.clientWidth,
+        (dy * 120) / surface.clientHeight,
+      );
+  };
+  surface.onpointerleave = () => {
+    clearTimeout(warm);
+    warm = 0;
+    surface.removeAttribute("data-hit");
+  };
+  surface.onpointerup = surface.onlostpointercapture = (e) =>
+    held.delete(e.pointerId);
+  surface.onpointercancel = (e) => {
+    moved = true;
+    held.delete(e.pointerId);
+  };
+  surface.onclick = (e) => {
+    if (moved && e.detail) return;
+    if (!e.detail || bank) send("tap");
+    else send("tap", e.clientX, e.clientY);
+  };
+}
+if ($(".walkthrough")) {
+  const player = $(".film video"),
+    play = $(".playFilm"),
+    poster = $(".film img"),
+    steps = all("[data-chapter]");
+  const names = ["rent", "charge", "return"];
+  const descriptions = [
+    "NevaRed 8 releasing a power bank from the lower right dock",
+    "A phone charging from a power bank through its integrated cable",
+    "The bank back in the station and the screen confirming the return",
+  ];
+  let active = 0,
+    start = 0;
+  const select = (i) => {
+    active = i;
+    steps.forEach((s, j) => s.setAttribute("aria-pressed", i === j));
+  };
+  const show = (i) => {
+    poster.src = "/studio/preview-" + names[i] + ".webp";
+    poster.alt = descriptions[i];
+    poster.hidden = false;
+    player.hidden = true;
+    start = i * 3;
+    select(i);
+  };
+  const state = () => {
+    const running = !player.paused;
+    play.classList.toggle("playing", running);
+    play.querySelector("span").textContent = running
+      ? "Pause"
+      : player.ended
+        ? "Replay"
+        : player.hidden
+          ? "Play demo"
+          : "Resume";
+    play
+      .querySelector("path")
+      .setAttribute(
+        "d",
+        running ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z",
+      );
+  };
+  steps.forEach(
+    (s, i) =>
+      (s.onclick = () => {
+        if (player.paused || player.readyState < 1) {
+          player.pause();
+          show(i);
+          state();
+        } else {
+          player.currentTime = i * 3;
+          select(i);
+        }
+      }),
+  );
+  const stop = () => player.pause();
+  player.onplay = state;
+  player.onpause = state;
+  player.onplaying = () => {
+    player.hidden = false;
+    poster.hidden = true;
+    state();
+  };
+  player.ontimeupdate = () => {
+    if (player.hidden) return;
+    const chapter = Math.min(2, Math.floor(player.currentTime / 3));
+    if (active !== chapter) select(chapter);
+  };
+  player.onended = () => {
+    state();
+    stat("demo_complete", "8");
+  };
+  const fallback = () => {
+    stop();
+    show(active);
+    play.hidden = true;
+    $(".filmTime").hidden = true;
+    notice("Select a step to see the demonstration in stills.");
+  };
+  player.onerror = fallback;
+  if (player.canPlayType("video/mp4")) play.hidden = false;
+  play.onclick = async () => {
+    if (!player.paused) return stop();
+    if (!player.hasAttribute("src")) {
+      const light = innerWidth < 720 || navigator.connection?.saveData;
+      player.src = "/studio/rental-" + (light ? 600 : 900) + ".mp4";
+      stat("demo_start", "8");
+    }
+    if (player.hidden || player.ended)
+      player.currentTime = player.hidden ? start : 0;
+    try {
+      await player.play();
+    } catch (error) {
+      if (error.name !== "AbortError" && !play.hidden) fallback();
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+  });
+  if ("IntersectionObserver" in window)
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) stop();
+    }).observe($(".film"));
 }
 function paired(section, update) {
   section.oninput = ({ target: t }) => {
@@ -323,5 +638,5 @@ if ($("#order,#message,#track"))
   await import("./orders.js").then((m) => m.start(common));
 if ($("#login")) await import("./manage.js").then((m) => m.start(common));
 
-for(const b of all("#login button,#track button"))b.disabled=false;
-document.body.dataset.ready="true";
+for (const b of all("#login button,#track button")) b.disabled = false;
+document.body.dataset.ready = "true";

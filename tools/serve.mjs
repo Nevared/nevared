@@ -1,3 +1,4 @@
+import { filmResponse } from "../store/film-response.js";
 import { localDb } from "./local-db.mjs";
 import { handle } from "../commerce/http.js";
 import http from "node:http";
@@ -9,7 +10,11 @@ const mime = {
   ".css": "text/css",
   ".js": "text/javascript",
   ".webp": "image/webp",
+  ".avif": "image/avif",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".gz": "application/gzip",
+  ".mp4": "video/mp4",
   ".txt": "text/plain",
   ".woff2": "font/woff2",
   ".xml": "application/xml",
@@ -80,6 +85,29 @@ export function preview(dir = "dist", file = ":memory:", managerDigest, lab) {
         Object.hasOwn(mime, extname(file)) &&
         fs.existsSync(file) &&
         fs.lstatSync(file).isFile();
+      if (ok && extname(file) === ".mp4") {
+        const movie = await filmResponse(
+          new Request("http://" + host + req.url, {
+            method: req.method,
+            headers: req.headers,
+          }),
+          () =>
+            new Response(fs.readFileSync(file), {
+              headers: {
+                ...headers,
+                "Cache-Control": "no-store",
+                "Content-Type": "video/mp4",
+                "Content-Length": String(fs.statSync(file).size),
+              },
+            }),
+        );
+        res.writeHead(movie.status, Object.fromEntries(movie.headers));
+        return res.end(
+          req.method === "HEAD"
+            ? undefined
+            : Buffer.from(await movie.arrayBuffer()),
+        );
+      }
       res.writeHead(ok ? 200 : 404, {
         ...headers,
         "Cache-Control": "no-store",

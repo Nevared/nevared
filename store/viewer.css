@@ -1,0 +1,46 @@
+/* Only requested after intent. Layout and tap targets are in the base stylesheet. */
+[data-inline][data-busy] .spinSurface {
+  cursor: progress;
+}
+[data-inline][data-busy] .spinStatus,
+[data-inline][data-flat] .spinStatus {
+  clip-path: none;
+  inset: 10px auto auto 50%;
+  transform: translateX(-50%);
+  background: #08100eef;
+  border-radius: 20px;
+  color: #e9fff3;
+  height: auto;
+  width: max-content;
+  max-width: 64%;
+  padding: 6px 12px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+[data-inline][data-flat] .spinSurface {
+  cursor: pointer;
+}
+[data-inline] .spinZoom[aria-pressed="true"] {
+  color: var(--green);
+}
+[data-inline] .spinSurface[data-hit] {
+  cursor: pointer;
+}
+[data-inline] .spinSurface:active {
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-inline] .spinSurface canvas {
+    animation: lightOn 0.14s ease-out;
+  }
+  @keyframes lightOn {
+    from {
+      opacity: 0.85;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
