@@ -1,3 +1,12 @@
+# Higher-resolution products • December 18, 2026 in Florida
+
+The owner approved publishing the revised models and rental film. Protected v3 was `9d7c033087fcddb31bf4367c1121850568a21bba`. Only the product rendering, six model files, on-demand video selection, HD film and their checks were carried into the public branch. The live calculator, optional venue commission, catalog, DNS and checkout settings were preserved.
+
+- GitHub main and production reached [`a0c9ce3`](https://github.com/Nevared/nevared/commit/a0c9ce3da6c16cdd50f20016833ef17f301f124f). The public files were confirmed twice by 2026-12-19 04:21:06 UTC. The preceding production revision was `aad37f87425db41de21c721368b28a6137009172`.
+- All six revised models passed glTF validation with zero errors and warnings. On the 390 CSS pixel mobile WebKit profile at 3× density the homepage buffer increased from 664 × 664 to 1,213 × 1,213. The 1,320 × 1,056 film is 1,486,194 bytes and starts on demand. Retain the 600 and 900 versions for lower data use.
+- 41 local tests, the release audit, hosted file comparison, nine video range checks on each host, all 156 public layout checks and 128 battery selections passed. Native macOS Safari played the three chapters and rotated, released and returned a battery locally. Mobile testing used emulation. Checkout showed the eight-slot station at $849, quote requests only. No lead, order or payment was submitted to production.
+- Public homepage Lighthouse medians over three runs per profile held at 99 mobile and 100 desktop. Mobile LCP went from 1,614 to 1,624 ms and desktop from 500 to 495 ms. Mobile transfer increased by 114 bytes. CLS and blocking time stayed at zero. The pre-existing Cloudflare analytics script restriction remains unchanged. No field or conversion change is claimed.
+
 # Interactive product launch • December 18, 2026
 
 The owner approved the inline product experience from protected preview `3258ddb153de0eb36dee4e8d70d0d97f90a6c067`. The production release keeps the public calculator with its optional venue commission, prices, quote-only checkout, policies and indexing settings. The protected calculator remains separate.

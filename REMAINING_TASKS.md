@@ -43,7 +43,8 @@ Updated December 18, 2026. This is the single working backlog. Prior handoffs re
 - [x] Verify galleries, navigation, reduced motion, keyboard use, on-demand transfer, video pausing, static alternatives and context-loss handling in Chrome and WebKit. Keep 3D off purchase and account screens.
 - [x] Publish the approved inline product experience at `aad37f8` and verify the public domain, 225 files, 156 layout checks, 128 slot selections, quote-only checkout and existing optional venue commission. See [release results](PROGRESS.md).
 - [ ] Confirm the exact screen, terminal, back panel, finish, pack revision, artwork approval and overall dimensions on a physical sample before representing these renders as final manufacturing specifications. The seated and released positions are visual approximations. Leave the kiosks photographic until matching coverage is available.
-- [ ] Check native Safari on macOS and a physical phone. Review the protected calculator independently before changing live fee assumptions. Test a real payment and receipt display only after hardware and transaction approval.
+- [x] Ship the higher-resolution 3D viewer and on-demand HD film. Verify rotation, battery release and return, and all three chapters in native Safari on macOS.
+- [ ] Check the higher-resolution viewer on a physical phone. Review the protected calculator independently before changing live fee assumptions. Test a real payment and receipt display only after hardware and transaction approval.
 
 ## Phase 3 • Operator • Concept only
 
