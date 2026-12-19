@@ -34,7 +34,9 @@ assert.deepEqual(files.sort(), expected.sort());
 const read = (k) => fs.readFileSync("dist/" + k, "utf8");
 for (const k of files) {
   const s = fs.lstatSync("dist/" + k);
-  assert(s.isFile() && s.size > 0 && s.size < 1024 * 1024, k);
+  // Only the user-initiated high-density film can use the larger budget.
+  const limit = k === "studio/rental-1320.mp4" ? 1536 * 1024 : 1024 * 1024;
+  assert(s.isFile() && s.size > 0 && s.size < limit, k);
   if (k.endsWith(".glb.gz")) {
     const body = gunzipSync(fs.readFileSync("dist/" + k), {
       maxOutputLength: 1024 * 1024,

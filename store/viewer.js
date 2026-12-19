@@ -9,8 +9,8 @@ uniform vec3 center, lens, shift;
 uniform vec2 tilt;
 uniform float scale;
 uniform vec2 anchor;
-out vec3 surface, ray, point, stage, local;
-out vec2 st;
+centroid out vec3 surface, ray, point, stage, local;
+centroid out vec2 st;
 vec3 orient(vec3 v){
   return vec3(v.x,v.y*tilt.x-v.z*tilt.y,v.y*tilt.y+v.z*tilt.x);
 }
@@ -27,71 +27,135 @@ void main(){
 
 const fragment = `#version 300 es
 precision highp float;
-in vec3 surface, ray, point, stage, local;
-in vec2 st;
+precision highp sampler2D;
+centroid in vec3 surface, ray, point, stage, local;
+centroid in vec2 st;
 uniform sampler2D graphic;
 uniform vec3 paint, emission;
-uniform float roughness, metal, led, isStation;
+uniform float roughness, metal, led, isStation, separation;
 uniform bool textured, housing, tray;
+uniform int finish;
 out vec4 color;
-// Studio reflections in camera space. Rougher polymers spread each softbox.
-float softbox(vec3 r, vec3 axis, vec2 size, float blur){
+
+// Camera-space panels give continuous reflections as the guest turns the object.
+float panel(vec3 r, vec3 axis, vec2 size, float spread) {
   vec3 z=normalize(axis), x=normalize(cross(z,vec3(0,1,0))), y=cross(x,z);
-  vec2 q=abs(vec2(dot(r,x),dot(r,y)))-size;
-  vec2 edge=vec2(1.)-smoothstep(vec2(-blur),vec2(blur),q);
-  return edge.x*edge.y*smoothstep(.05,.72,dot(z,r));
+  vec2 edge=abs(vec2(dot(r,x),dot(r,y)))-size;
+  vec2 falloff=1.-smoothstep(vec2(-spread),vec2(spread),edge);
+  return falloff.x*falloff.y*smoothstep(.05,.72,dot(z,r));
+}
+float bell(float x) { return exp2(-x*x); }
+float slotDistance(vec2 pos) {
+  vec2 d=abs(pos)-vec2(.0508,.0139);
+  return length(vec2(max(abs(d.x)-.025,0.),d.y))-.0086;
 }
 void main(){
   vec3 n=normalize(surface), v=normalize(ray);
-  vec3 albedo = textured ? texture(graphic,st).rgb : vec3(1.);
-  vec3 base=paint*albedo;
-  vec3 key=normalize(vec3(-.72,.78,.64)-stage*.47);
-  vec3 fill=normalize(vec3(.92,.19,.29)-stage*.51);
-  float a=max(dot(n,key),0.), b=max(dot(n,fill),0.);
-  vec3 lighting=vec3(.12,.17,.24)+max(0.,n.y*.17+.085)
-    + a*vec3(.79,.83,.87) + b*vec3(.18,.26,.32);
-  lighting*=clamp(.79+stage.y*.85-stage.x*.49,.39,1.36);
-  vec3 r=normalize(reflect(-v,n)+stage*.75);
-  float blur=.032+roughness*roughness*1.27;
-  float box1=softbox(r, vec3(-.78,.08,.62),vec2(.19,.87),blur);
-  float box2=softbox(r, vec3(.92,.43,-.44),vec2(.17,.66),blur);
-  float box3=softbox(r, vec3(-.33,.72,-.53),vec2(.73,.23),blur);
-  float rim=softbox(r,vec3(-.42,.15,-.9),vec2(.113,.91),blur);
-  float strip=softbox(r,vec3(-.25,.8,.32),vec2(.79,.071),blur*.89);
-  float reflectance=max(.065,1.-roughness*1.34);
-  // Flag the horizontal deck to keep the terminal legible under the upper light.
-  reflectance*=1.-.91*smoothstep(.74,.94,n.y);
-  vec3 env=box1*vec3(1.98,2.06,2.11)+box2*vec3(.93,1.19,1.32)
-     +box3*vec3(4.2,4.36,4.39)+rim*vec3(.85,3.17,2.65)
-     +strip*vec3(3.8,4.5,4.7)+vec3(.08,.15,.19)*max(0.,.54+r.y);
-  float edge=pow(1.-max(0.,dot(n,v)),4.);
-  vec3 f0=mix(vec3(.035),base,metal);
-  vec3 fresnel=mix(f0,vec3(.68),edge);
-  float ao=mix(1.,.55+.45*smoothstep(0.,.118,point.y),isStation);
+  float ndv=clamp(dot(n,v),0.,1.);
+  // An extremely narrow bevel can span several normals per pixel. Widen its
+  // reflection and reduce the peak before the partial samples are resolved.
+  vec3 dx=dFdx(n), dy=dFdy(n);
+  float micro=smoothstep(.018,1.5,dot(dx,dx)+dot(dy,dy));
+  float spread=.035+roughness*roughness*.98 + micro*.18;
+  float edge=pow(1.-ndv,4.);
+  vec3 r=normalize(reflect(-v,n)+stage*.72);
+  float gloss=1.-min(.94,roughness*1.24);
+  float key=panel(r,vec3(-.84,.4,.42),vec2(.18,.65),spread);
+  float right=panel(r,vec3(.84,.03,-.68),vec2(.14,.77),spread);
+  float ceiling=panel(r,vec3(-.29,.9,-.22),vec2(.61,.19),spread);
+  float rim=panel(r,vec3(-.7,.14,-.81),vec2(.085,.84),spread);
+  float mint=panel(r,vec3(.37,-.21,.93),vec2(.082,.76),spread);
+  float high=panel(r,vec3(.69,.52,.61),vec2(.084,.7),spread);
+  float low=panel(r,vec3(-.8,-.55,.23),vec2(.13,.34),spread+.18);
+  float windowLight=bell((r.x*.36+r.z)*5.)*bell((r.y-.02)*3.)*max(r.x,0.);
+  float soft=bell((r.x+.06)*2.7)*bell((r.y+.32)*1.7)*max(r.z,0.);
+  vec3 env=key*vec3(2.85,2.99,3.13)+right*vec3(1.42,1.6,1.7)
+    + ceiling*vec3(3.86,3.90,4.) + rim*vec3(2.45,4.55,3.92)
+    + mint*vec3(.72,1.88,1.56)+high*vec3(.84,1.15,1.3)
+    + low*vec3(2.43,2.58,2.78)+vec3(.042,.082,.126)
+    + windowLight*vec3(1.6,1.77,1.84)+soft*vec3(.64,.78,.8);
+  // Filter the printed sRGB artwork before lighting it. Keep light lettering
+  // from blooming into the dark card at a distance.
+  vec3 srgb=textured ? texture(graphic,st,-.27).rgb : vec3(1.);
+  vec3 ink=srgb*srgb*(srgb*.305+.682)+srgb*.013;
+  float over=max(dot(n,normalize(vec3(-.63,.64,.49)-stage*.43)),0.);
+  float fill=max(dot(n,normalize(vec3(.97,.1,.42)-stage*.44)),0.);
+  vec3 light=vec3(.12,.18,.26)+.095*n.y
+    + over*vec3(.69,.76,.82)+fill*vec3(.15,.19,.23);
+  light*=clamp(.79+stage.y*.64-stage.x*.46,.36,1.24);
+  vec3 base=paint*ink;
+  vec3 f0=mix(vec3(.032),base,metal);
+  vec3 f=mix(f0,vec3(.5),edge);
+  vec3 reflected=f*gloss*env;
+  vec3 diffuse=base*light*(1.-metal*.68);
+  vec3 emitted=emission*ink*led;
+  float ao=1.;
+  if(isStation>.5)ao*=.58+.42*smoothstep(0.,.11,point.y);
+
+  if(finish==1 || finish==2){
+    // One sheet of glass covers both the artwork and the dark bezel.
+    float card=panel(r,vec3(-.85,.37,.37),vec2(.125,.7),.165);
+    float glass=card*clamp(.06-.42*stage.x+.028*stage.y,.012,.19);
+    diffuse=vec3(.0015,.003,.005);
+    reflected=(vec3(glass)+reflected*.16)*(finish == 1 ? .21 : 1.);
+    emitted=finish==1 ? ink*1.17 : vec3(0.);
+  } else if(finish==3){
+    emitted=ink*.92;
+    diffuse=vec3(.003,.004,.006);
+    reflected*=.62;
+  } else if(finish==4 || finish==5){
+    float sweep=bell((r.x*.21+r.z)*6.5);
+    reflected*=.46+1.6*sweep*clamp(1.07+stage.y-stage.x,.28,1.);
+    diffuse+=vec3(.001,.002,.003);
+    if(finish==5){
+      emitted=ink*1.1;
+      diffuse=vec3(.004,.006,.008);
+    }
+  } else if(finish==7){
+    reflected*=.65;
+    diffuse*=1.65;
+  } else if(finish==8 || finish==9){
+    reflected*=.84;
+    diffuse+=vec3(.001,.002,.003);
+    if(textured)emitted+=max(ink-.021,vec3(0.))*.64;
+  } else if(finish==11){
+    diffuse=vec3(.0144,.016,.019)*light*1.65;
+    reflected*=.65;
+    emitted+=max(ink-.024,vec3(0.))*.88;
+  } else if(finish==10 || finish==12){
+    reflected*=.16;
+    emitted+=max(ink-.018,vec3(0.))*.84;
+  } else if(finish==13){
+    diffuse=base*vec3(2.15,2.37,2.53);
+  } else if(finish==14){
+    reflected*=.035;
+  }
   vec3 bounce=vec3(0.);
   if(tray && point.z>.087){
-    vec2 bevel=abs(local.xy)-vec2(.0508,.0139);
-    float dock=length(vec2(max(abs(bevel.x)-.025,0.),bevel.y))-.0084;
-    ao*=.12+.88*smoothstep(-.002,.007,dock);
+    // Shadow from each cap and the perimeter of its cavity.
+    float distance=slotDistance(local.xy);
+    float shade=slotDistance(local.xy-vec2(.0021,-.0024));
+    ao*=.09+.91*smoothstep(-.002,.008,min(distance,shade));
     float arc=abs(length(vec2(abs(local.x)-.0765,local.y))-.02978);
-    float halo=exp(-arc*320.)*smoothstep(.071,.081,abs(local.x));
-    bounce=vec3(.001,.044,.017)*halo;
+    float halo=exp(-arc*360.)*smoothstep(.071,.081,abs(local.x));
+    bounce=vec3(.001,.024,.009)*halo;
   }
   if(housing){
-    // Contact shadow along each lip and under the screen pedestal.
-    float bottom=abs(abs(local.y)-.0372);
-    ao*=.56+.44*smoothstep(0.,.005,bottom);
-    if(!tray && local.y>.038 && local.y<.047)
-      ao*=.34+.66*smoothstep(.033,.099,length(vec2(local.x,local.z+.023)));
+    float seam=abs(abs(local.y)-.0372);
+    ao*=.37+.63*smoothstep(0.,.0055,seam+separation*.0055);
+    if(!tray && local.y>.038 && local.y<.047){
+      float shadow=length(vec2(local.x*.86,local.z+.023));
+      ao*=.22+.78*smoothstep(.028,.118,shadow);
+      reflected*=.42;
+    }
   }
-  float coat=textured && emission.r>.35?.34:1.;
-  vec3 c=ao*((1.-metal*.76)*base*lighting+
-    coat*fresnel*(env*reflectance+vec3(.018,.034,.045))+
-    edge*vec3(.022,.038,.046));
-  c+=emission*albedo*led+bounce;
-  if(isStation<.5 && textured)c+=max(albedo-.024,vec3(0.))*.36;
-  c=mix(c,min(vec3(1.),.82+.18*(1.-exp(-max(c-.82,0.)*4.))),smoothstep(.82,1.,c));
-  color=vec4(pow(max(c,0.),vec3(1./2.2)),1.);
+  if(finish==6 || finish==15)reflected*=1.22;
+  // Suppress subpixel glints while leaving lit graphics and LEDs untouched.
+  reflected*=1.-.76*micro;
+  vec3 c=ao*(diffuse+reflected)+emitted+bounce;
+  c=max(c,vec3(0.));
+  c=min(c,vec3(.81))+.19*(1.-exp(-max(c-.81,vec3(0.))*5.263));
+  color=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),1.);
 }`;
 
 async function modelData(data, signal) {
@@ -231,6 +295,10 @@ async function createScene(gl, id, hero, signal, data) {
   const { description: g, bytes } = await modelData(data, signal);
   const u = compile(gl);
   const bank = id === "bank";
+  const filter = gl.getExtension("EXT_texture_filter_anisotropic");
+  const samples = filter
+    ? Math.min(8, gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
+    : 0;
   const textures = await Promise.all(
     g.textures.map(async (tex) => {
       const im = g.images[tex.source];
@@ -244,7 +312,7 @@ async function createScene(gl, id, hero, signal, data) {
         gl.texImage2D(
           gl.TEXTURE_2D,
           0,
-          gl.SRGB8_ALPHA8,
+          gl.RGBA8,
           gl.RGBA,
           gl.UNSIGNED_BYTE,
           bitmap,
@@ -256,6 +324,13 @@ async function createScene(gl, id, hero, signal, data) {
           gl.TEXTURE_MIN_FILTER,
           gl.LINEAR_MIPMAP_LINEAR,
         );
+        if (filter) {
+          gl.texParameterf(
+            gl.TEXTURE_2D,
+            filter.TEXTURE_MAX_ANISOTROPY_EXT,
+            samples,
+          );
+        }
         gl.generateMipmap(gl.TEXTURE_2D);
         return t;
       } finally {
@@ -263,9 +338,34 @@ async function createScene(gl, id, hero, signal, data) {
       }
     }),
   );
+  const finishes = {
+    "Idle display": 1,
+    "Black glass": 2,
+    "Rental panel": 3,
+    "Smoked fascia": 4,
+    "End lens": 5,
+    "Graphite shell": 6,
+    "Side moulding": 7,
+    "Bank graphite": 8,
+    "Bank identity": 8,
+    "Bank label": 8,
+    "Dock direction": 8,
+    "Cap legend": 9,
+    "Bank cap": 9,
+    "Tap head": 10,
+    "Card indicator": 11,
+    "Pin labels": 12,
+    "Flat cable": 13,
+    "Bay lining": 14,
+    "Compression seam": 14,
+    Socket: 14,
+    Vents: 14,
+    "Charcoal lip": 15,
+  };
   const materials = g.materials.map((mat) => {
     const p = mat.pbrMetallicRoughness;
     return {
+      finish: finishes[mat.name] || 0,
       paint: p.baseColorFactor.slice(0, 3),
       e: mat.emissiveFactor || [0, 0, 0],
       metal: p.metallicFactor,
@@ -344,6 +444,7 @@ async function createScene(gl, id, hero, signal, data) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix3fv(u.basis, false, [...cam.x, ...cam.y, ...cam.depth]);
     gl.uniform2f(u.anchor, cam.focus, bank ? 0.147 : cam.height);
+    gl.uniform1f(u.separation, p.lift);
     gl.uniform3fv(u.center, cam.center);
     gl.uniform3f(u.lens, cam.width * 0.5, cam.viewHeight * 0.5, cam.dist);
     for (const part of parts) {
@@ -364,6 +465,7 @@ async function createScene(gl, id, hero, signal, data) {
       for (const { vao, index, mat: m } of mesh) {
         gl.bindVertexArray(vao);
         if (m.tex) gl.bindTexture(gl.TEXTURE_2D, m.tex);
+        gl.uniform1i(u.finish, m.finish);
         gl.uniform1i(u.textured, m.tex ? 1 : 0);
         gl.uniform1f(u.roughness, m.r);
         gl.uniform1f(u.metal, m.metal);
@@ -510,23 +612,27 @@ export async function mount(stage, canvas, gl, data, controller) {
     }
   }
   function measure() {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
+    const { width: w, height: h } = canvas.getBoundingClientRect();
     if (!w || !h) return;
+    // Preserve native detail on high-density phones. Budget by rendered area,
+    // with extra edge samples for displays that would otherwise get one.
     const compact =
-      navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 2;
+      navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 4;
+    const native = Math.min(3.5, window.devicePixelRatio || 1);
+    const density = compact
+      ? Math.max(1.5, native)
+      : Math.max(2, native * 1.22);
     const dpr = Math.min(
-      Math.max(devicePixelRatio || 1, compact ? 1 : 1.5),
-      compact ? 1.5 : 2,
-      Math.sqrt((compact ? 700000 : 1450000) / (w * h)),
+      density,
+      Math.sqrt((compact ? 1250000 : 2350000) / (w * h)),
     );
     const width = Math.round(w * dpr),
       height = Math.round(h * dpr);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
+      request();
     }
-    request();
   }
   function transition(to, ms, spin = false) {
     if ("yaw" in to && !spin)
@@ -740,6 +846,8 @@ export async function mount(stage, canvas, gl, data, controller) {
     signal.throwIfAborted();
     resize = new ResizeObserver(measure);
     resize.observe(canvas);
+    // Moving the window between displays can change DPR without a CSS resize.
+    window.addEventListener("resize", measure, { signal });
     measure();
     if ("IntersectionObserver" in window) {
       intersection = new IntersectionObserver(([entry]) => {

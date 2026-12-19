@@ -546,8 +546,13 @@ if ($(".walkthrough")) {
   play.onclick = async () => {
     if (!player.paused) return stop();
     if (!player.hasAttribute("src")) {
-      const light = innerWidth < 720 || navigator.connection?.saveData;
-      player.src = "/studio/rental-" + (light ? 600 : 900) + ".mp4";
+      const network = navigator.connection;
+      const light =
+        network?.saveData || /^(slow-)?2g$/.test(network?.effectiveType);
+      const pixels =
+        player.parentElement.clientWidth * (window.devicePixelRatio || 1);
+      const width = light || pixels <= 600 ? 600 : pixels <= 900 ? 900 : 1320;
+      player.src = "/studio/rental-" + width + ".mp4";
       stat("demo_start", "8");
     }
     if (player.hidden || player.ended)

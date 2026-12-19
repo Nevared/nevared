@@ -35,6 +35,18 @@ test("full movie, Safari probe, Chrome seek, suffix, clipped end and out of boun
     assert.equal(await response.text(), body);
   }
 });
+test("all film sizes support chapter seeks", async () => {
+  for (const size of [600, 900, 1320]) {
+    const response = await filmResponse(
+      new Request(uri.replace("600", size), {
+        headers: { range: "bytes=2-5" },
+      }),
+      movie,
+    );
+    assert.equal(response.status, 206);
+    assert.equal(await response.text(), "cdef");
+  }
+});
 test("range requests cannot bypass protection or change unrelated assets", async () => {
   const headers = { range: "bytes=0-1" };
   const request = new Request(uri, { headers });
