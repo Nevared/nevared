@@ -1,11 +1,13 @@
-// Some static hosts ignore Range. Only these two bounded, silent films need byte seeking.
+// Some static hosts ignore Range. Only these bounded, silent films need byte seeking.
 // Call from the authorized static-file handler so the preview review gate stays outermost.
 export async function filmResponse(request, next) {
   const asset = await next();
   if (
     asset.status !== 200 ||
     !/^video\/mp4\b/.test(asset.headers.get("content-type") || "") ||
-    !/^\/studio\/rental-(600|900)\.mp4$/.test(new URL(request.url).pathname) ||
+    !/^\/studio\/rental-(600|900|1320)\.mp4$/.test(
+      new URL(request.url).pathname,
+    ) ||
     asset.headers.has("content-encoding")
   )
     return asset;

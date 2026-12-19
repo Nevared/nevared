@@ -36,6 +36,7 @@ export const studioAssets = [
   ...["rent", "charge", "return"].map((step) => "preview-" + step + ".webp"),
   "rental-600.mp4",
   "rental-900.mp4",
+  "rental-1320.mp4",
 ];
 const symbol = (d) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;

@@ -22,12 +22,18 @@ const path = (id) =>
 const errors = [];
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function page(width, reduced = false, offline = false) {
+async function page(
+  width,
+  reduced = false,
+  offline = false,
+  density = width < 600 ? 3 : 2,
+) {
   const mobile = width < 600;
   const p = await browser.newPage({
     viewport: { width, height: mobile ? 844 : 940 },
     reducedMotion: reduced ? "reduce" : "no-preference",
     hasTouch: mobile,
+    deviceScaleFactor: density,
     isMobile: mobile,
   });
   p.setDefaultTimeout(12000);
@@ -42,10 +48,12 @@ async function page(width, reduced = false, offline = false) {
         studioChecks.security.push([e.effectiveDirective, e.blockedURI]);
       });
       const get = HTMLCanvasElement.prototype.getContext;
+      const tracked = new WeakSet();
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {
         if (type === "webgl2" && offline) return null;
         const gl = get.call(this, type, ...args);
-        if (type === "webgl2" && gl) {
+        if (type === "webgl2" && gl && !tracked.has(gl)) {
+          tracked.add(gl);
           const clear = gl.clear.bind(gl);
           gl.clear = (...args) => {
             studioChecks.frames++;
@@ -111,6 +119,31 @@ async function assertInline(p) {
   );
   return surface;
 }
+// A full-width canvas can still blur if the drawing buffer undersamples it.
+async function checkResolution(p) {
+  const result = await p.locator(".spinSurface canvas").evaluate((c) => {
+    const { width, height } = c.getBoundingClientRect();
+    const gl = c.getContext("webgl2");
+    const x = gl.drawingBufferWidth,
+      y = gl.drawingBufferHeight;
+    const compact =
+      navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 4;
+    const budget = compact ? 1250000 : 2350000;
+    const floor = Math.min(
+      devicePixelRatio,
+      Math.sqrt(budget / (width * height)),
+    );
+    return {
+      native: x + 1 >= width * floor && y + 1 >= height * floor,
+      bounded: x * y <= budget + x + y,
+      ratio: Math.abs(x / y / (width / height) - 1),
+    };
+  });
+  assert(result.native, "Interactive product is below the screen resolution");
+  assert(result.bounded, "Interactive product exceeded the pixel budget");
+  assert(result.ratio < 0.005, "Interactive product was stretched");
+}
+
 async function checkModel(p, id, reduced = false) {
   await visit(p, path(id));
   const surface = await assertInline(p),
@@ -118,6 +151,7 @@ async function checkModel(p, id, reduced = false) {
   const box = await stage.boundingBox();
   await surface.click();
   await p.waitForSelector("[data-inline][data-rendered] canvas");
+  await checkResolution(p);
   assert.equal(await surface.getAttribute("aria-pressed"), "true");
   assert.equal(await p.locator("dialog[open]").count(), 0);
   assert.equal((await stage.boundingBox()).height, box.height);
@@ -235,6 +269,7 @@ async function home(p) {
       position: { x: x * bounds.width, y: y * bounds.height },
     });
     await p.waitForSelector("[data-rendered] canvas");
+    if (index === 0) await checkResolution(p);
     assert.equal(
       await stage.getAttribute("data-bay"),
       String(index + 1),
@@ -333,7 +368,19 @@ try {
   await checkModel(slim, 8, true);
   await home(slim);
   await coldDrag(wide);
-  await video(wide, 900);
+  await video(wide, 1320);
+  await video(slim, 1320);
+  const standard = await page(1440, true, false, 1);
+  await video(standard, 900);
+  await standard.close();
+  const small = await page(390, true, false, 1);
+  await video(small, 600);
+  await small.close();
+  await slim.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", {
+      value: { saveData: true },
+    });
+  });
   await video(slim, 600);
   for (const id of [32, 48]) {
     await visit(slim, path(id));
