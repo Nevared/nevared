@@ -41,10 +41,17 @@ export class ProcessorError extends Error {
     this.diagnostic = "Stripe " + status + " · " + category;
   }
 }
+// Stripe authorizes each operation. Check environment and server key type here.
+export function matchesStripeKey(key, live) {
+  if (typeof key !== "string") return false;
+  return live
+    ? /^(?:rk|sk)_live_[a-zA-Z0-9_]+$/.test(key)
+    : /^(?:rk|sk)_test_[a-zA-Z0-9_]+$/.test(key);
+}
 export function gateway(env, send = fetch) {
   const live = env.STAGE === "production";
   async function request(path, fields, key) {
-    if (!(env.STRIPE_KEY || "").startsWith(live ? "sk_live_" : "sk_test_"))
+    if (!matchesStripeKey(env.STRIPE_KEY, live))
       throw Error("Wrong processor environment");
     let r;
     try {
