@@ -8,7 +8,7 @@ const delay =
   'If we cannot meet the agreed ship date, we’ll contact you before the deadline with a new date and a choice. Accept the change in <a href="/tracking/">order tracking</a> or cancel for a full refund. We require your express consent for each extension. If you decline, miss the response deadline or we cannot offer a revised date, we’ll cancel the unshipped order and refund it in full.';
 const battery =
   'Contact <a href="/support/">support</a> before returning any power bank or station with batteries. Tell us if a battery is damaged. Do not ship it until you receive instructions for that battery, packaging and carrier.';
-const fee = `${config.softwarePercent}% of gross rental revenue`;
+const fee = `${config.plans.starter.commission}% of gross rental revenue for NevaRed 8 Starter or ${config.plans.standard.commission}% for Standard. Other models retain the ${config.softwarePercent}% rate`;
 
 export const groups = {
   "Equipment and orders": [
@@ -32,7 +32,7 @@ export const policies = {
     ],
     [
       "What you’re buying",
-      'Photos and specifications show reference configurations. Before you pay, verify the seller’s details, items, quantities, included components, destination, shipping charges, taxes and dispatch window in your order documents. Prices are in US dollars. Planned future prices may change. Check the written <a href="/warranty/">warranty terms</a> for your kit before paying.',
+      'Photos and specifications show reference configurations. Before you pay, verify the seller’s details, items, quantities, included components, destination, shipping charges, taxes and dispatch window in your order documents. Prices are in US dollars. See <a href="/pricing/">NevaRed 8 pricing</a> for the exact quantities covered by each plan. Other quantities require a written quote. Check the written <a href="/warranty/">warranty terms</a> for your kit before paying.',
     ],
     [
       "Placing an order",
@@ -112,6 +112,10 @@ export const policies = {
     "Warranty policy",
     "Coverage depends on the exact station and components you order. Review the written warranty for your kit before paying.",
     [
+      "Before you order",
+      'Save the written coverage with your quote. A station, battery and reader may have different terms. <a href="/support/">Ask about your configuration</a> before committing.',
+    ],
+    [
       "What to check",
       'Ask for a copy through <a href="/contact/">contact</a> or call us before checkout. Confirm the warrantor, start date, duration, exclusions, claim deadlines, available remedies and responsibility for parts, labor and freight. Check the cabinet, power banks, cables, power supply and reader separately.',
     ],
@@ -134,7 +138,7 @@ export const policies = {
     ],
     [
       "Reading the calculator",
-      `The <a href="/calculator/">calculator</a> uses hypothetical inputs. The defaults and demo figures are fictional examples. They do not represent actual or typical operator results. Gross revenue multiplies stations, daily rentals per station, operating days and the average charge. The calculator deducts processing at the entered rate and a software fee of ${fee}. Check the assumptions and subtract any venue costs you have not entered.`,
+      `The <a href="/calculator/">calculator</a> uses hypothetical inputs. The defaults and demo figures are fictional examples. They do not represent actual or typical operator results. Gross revenue multiplies stations, daily rentals per station, operating days and the average charge. The calculator deducts processing and any venue share entered. NevaRed charges ${fee}. Check the assumptions and subtract any venue costs you have not entered.`,
     ],
     [
       "Costs and uncertainty",
@@ -154,7 +158,11 @@ export const policies = {
     ],
     [
       "Fees and statements",
-      `The software and service fee is ${fee}, separate from processing charges. It does not apply to equipment purchases. No mandatory monthly software subscription is planned. The service order must specify how refunds, disputes, tax and other adjustments affect settlement, when fees are due and who handles payouts. Report statement errors with the transaction reference.`,
+      `The software and service fee is ${fee}. Payment processing is separate. The commission does not apply to equipment purchases. No mandatory monthly software subscription is planned. The service order must specify how refunds, disputes, tax and other adjustments affect settlement, when fees are due and who handles payouts. Report statement errors with the transaction reference.`,
+    ],
+    [
+      "Upgrading individual stations",
+      `You may request Standard for selected Starter stations for a one-time payment of $${config.upgrade} per station. The lower commission applies only to future rentals after confirmation for that station. A request alone does not change your rate or authorize a payment.`,
     ],
     [
       "Operator responsibilities",
@@ -226,11 +234,11 @@ export const policies = {
     "NevaRed uses information from this website to respond to you, prepare quotes, manage orders and protect the service.",
     [
       "Information we receive",
-      "Forms collect your name, email and message. Equipment requests also include your address, selected items, quantities, target batch and terms acknowledgment. We keep replies, status history, shipment details and applicable payment and refund references. Hosting and security systems process technical information including IP address, request time and route.",
+      "Forms collect your name, email and message. Hosting requests include venue details. Equipment requests include your postal code, selected items, plan, quantities, target batch and terms acknowledgment. We collect your full address for exact shipping. We keep replies, status history, shipment details and applicable payment and refund references. Hosting and security systems process technical information including IP address, request time and route.",
     ],
     [
       "On your device",
-      'Your cart uses local browser storage. Shared cart links include items and quantities. Session storage helps retry submissions and open private order records. Anyone with a tracking key can access and manage the request. Use “Clear this session” in <a href="/tracking/">tracking</a> on a shared device. Clearing site data also removes your local cart.',
+      'Your cart uses local browser storage. Shared cart links include items, plan and quantities. Session storage helps retry submissions and open private order records. Anyone with a tracking key can access and manage the request. Use “Clear this session” in <a href="/tracking/">tracking</a> on a shared device. Clearing site data also removes your local cart.',
     ],
     [
       "Service providers",

@@ -1,7 +1,7 @@
 {
   "stations": [
     { "slots": 8, "preorder": 849, "future": 999, "photo": "eight" },
-    { "slots": 4, "preorder": 699, "future": 849, "photo": "four" },
+    { "slots": 4, "listed": false, "preorder": 699, "future": 849, "photo": "four" },
     { "slots": 12, "preorder": 1149, "future": 1399 },
     { "slots": 16, "preorder": 1499, "future": 1799 },
     { "slots": 24, "preorder": 2399, "future": 2799 },
@@ -9,6 +9,13 @@
     { "slots": 48, "preorder": 4099, "future": 4799 }
   ],
   "softwarePercent": 10,
+  "plans": {
+    "starter": { "name": "Starter", "commission": 30, "totals": { "1": 849, "3": 2457, "5": 3995, "10": 7790 } },
+    "standard": { "name": "Standard", "commission": 10, "totals": { "1": 1099, "3": 3147, "5": 4995, "10": 9490 } }
+  },
+  "upgrade": 349,
+  "readerPercent": 2.7,
+  "readerCents": 5,
   "processingPercent": 2.9,
   "processingCents": 30,
   "initialBatch": {

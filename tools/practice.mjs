@@ -138,6 +138,7 @@ export async function practice(port = 0) {
             country: "US",
             zip: "33440",
             cart: { 8: 1 },
+            plan: "starter",
             batch: "2027-02",
             terms: policies,
             agree: true,

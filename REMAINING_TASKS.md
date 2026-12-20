@@ -1,8 +1,24 @@
 # Consolidated NevaRed development checklist
 
-Updated December 18, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
+Updated December 19, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
-## Phase 1 • Equipment checkout integrated, live payments closed
+## December 19 • Local review on v3
+
+- [x] Retain the existing site, logo, animation, keyboard controls and motion preferences. Show the hero, rental demo, calculator, plan selector and product details in that order. Keep the starting price in the hero and explain commission and shipping later. Review public copy, policies, forms, notifications and metadata.
+- [x] Keep bundles inside the interactive plan selector on the homepage and pricing page. Add [pricing](http://127.0.0.1:4533/pricing/) for Starter and Standard. Use the approved 1, 3, 5 and 10 station totals. Unlisted quantities, including 20+, require a written quote. The server determines unit prices and snapshots the chosen commission.
+- [x] Carry selections into quotes, carts, administrator review, tracking, email and controlled checkout validation. Keep the full shipping address in the second step. Preserve cancellation and refund flows.
+- [x] Add custom quotes, financing inquiries and individual upgrade requests. The $349 per station upgrade needs manual verification and confirmation. Requests alone cannot collect funds or change active rental fees.
+- [x] Add the 18-second 3D rental preview with illustrative card, release, charging, return and Operator screens. Load the appropriate 600, 900 or 1320 pixel film only on request. Preserve static chapters. The sample rental is $3 per 30 minutes and the one-hour receipt totals $6.
+- [x] Add hypothetical daily scenarios of 1, 3 and 6 rentals, venue share, in-person reader processing at 2.7% plus $0.05 per rental, bundle investment, plan and upgrade comparison. Start the calculator on Standard at 10% with a $1,099 station and an editable $6 average charge. Show the selected plan’s actual unit price for each bundle.
+- [x] Add entrepreneur and venue pages, the hosting form, six downloadable specification sheets and a venue guide. Keep the venue agreement separate. Rebuild PDFs with `python3 tools/handouts.py` using ReportLab and Pillow after changing specifications.
+- [x] Temporarily unlist NevaRed 4. Keep its source assets for later, omit it from public exports and reject new orders for it.
+- [x] Validate 44 routes at four viewport widths, including 390-pixel automated accessibility checks. Verify local Stripe fixtures, simulated notices, phone and desktop transitions, all bundle prices, custom quote and tracking flows. Browser results are in the local review folder.
+- [ ] Confirm actual pack counts, dimensions, loaded weights, power adapter, reader model, unattended approval, station connectivity, battery compatibility and written warranty for every offered configuration. Demonstrate payment, release, charging and return with physical equipment.
+- [ ] Confirm exact freight, battery shipment eligibility, taxes, service availability and refund handling. Verify the final seller identity and review revised agreements, fees and upgrade confirmation workflow before release.
+- [ ] Rehearse the new quote format on protected staging with the real test-mode integrations, including inbox delivery, before any public promotion. The local simulator sends no mail and takes no payments. Review old unpaid quotes separately under the new policy version.
+- [ ] Get explicit approval before production publication, indexing or payments. Keep robots, page and header restrictions until discovery is approved. For Search Console, verify the domain property and submit the reviewed sitemap only after the indexing decision.
+
+## Historical Phase 1 • Equipment checkout integrated, live payments closed
 
 ### Reused and verified
 
@@ -53,7 +69,7 @@ Updated December 18, 2026. This is the single working backlog. Prior handoffs re
 
 ## Phase 4 • Connect and Terminal • Missing
 
-- [ ] Use Stripe test connected accounts, simulated readers and a reconciled ledger for gross rentals, 10% software fees, processor fees, refunds and payouts. Keep hardware sales out of this ledger.
+- [ ] Use Stripe test connected accounts, simulated readers and a reconciled ledger for gross rentals, per-station plan commissions, processor fees, refunds and payouts. Keep hardware sales out of this ledger.
 
 ## Phase 5 • Rentals and virtual equipment • Transition prototype only
 

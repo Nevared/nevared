@@ -1,9 +1,19 @@
 import config from "./pricing.cjs";
-import { policies } from "../store/catalog.js";
+import { policies, equipment } from "../store/catalog.js";
 import { states, preorderDeadline } from "./shipping.js";
-const stations = new Map(
-  config.stations.map((s) => [String(s.slots), s.preorder * 100]),
-);
+const stations = new Map(config.stations.map((s) => [String(s.slots), s]));
+function matchesStation(line) {
+  const station = stations.get(line.sku);
+  if (!station || station.listed === false) return false;
+  if (line.sku === "4") return station.preorder * 100 === line.price;
+  if (line.sku !== "8" || !line.plan || line.custom) return false;
+  const current = equipment(config, 8, line.qty, line.plan);
+  return (
+    current?.unit > 0 &&
+    current.unit * 100 === line.price &&
+    current.commission === line.commission
+  );
+}
 const today = () => new Date().toISOString().slice(0, 10);
 
 // A UI switch alone cannot enable the payment provider.
@@ -57,7 +67,7 @@ export function paymentPolicy(env, origin) {
         (l) =>
           l.price > 0 &&
           (stations.has(l.sku)
-            ? ["4", "8"].includes(l.sku) && stations.get(l.sku) === l.price
+            ? matchesStation(l)
             : l.sku !== "custom" && c.accessories[l.sku] === l.price) &&
           (b.capacity[l.sku] || 0) >=
             (b.used[l.sku] || 0) + (reserved ? 0 : l.qty),

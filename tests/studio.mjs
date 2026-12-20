@@ -335,18 +335,18 @@ async function video(p, w) {
   await play.click();
   await p.waitForFunction(() => {
     const v = document.querySelector("video");
-    return v.currentTime > 3.04 && !v.paused && !v.hidden;
+    return v.currentTime > 8.04 && !v.paused && !v.hidden;
   });
   assert.deepEqual(await player.evaluate((v) => [v.videoWidth, v.duration]), [
     w,
-    9,
+    18,
   ]);
   await play.click();
   assert(await player.evaluate((v) => v.paused));
   await p.locator('[data-chapter="2"]').click();
   await play.click();
   await p.waitForFunction(
-    () => document.querySelector("video").currentTime > 6.04,
+    () => document.querySelector("video").currentTime > 12.04,
   );
   await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await p.waitForFunction(() => document.querySelector("video").paused);
@@ -359,7 +359,7 @@ async function video(p, w) {
 try {
   const wide = await page(1440),
     slim = await page(390, true);
-  for (const id of [8, 4, 12, 16, 24, "bank"])
+  for (const id of [8, 12, 16, 24, "bank"])
     await checkModel(
       id === 8 || id === "bank" ? wide : slim,
       id,
@@ -412,7 +412,7 @@ try {
   );
   await secure(low);
   await wide.route("**/*.glb.gz", (r) => r.abort());
-  await visit(wide, path(4));
+  await visit(wide, path(12));
   await wide.locator(".spinSurface").click();
   await wide.waitForSelector("[data-flat][data-rendered] .spinSurface img");
   await wide.unroute("**/*.glb.gz");

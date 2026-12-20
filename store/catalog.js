@@ -54,7 +54,7 @@ export const extras = {
   reader: "Payment hardware",
   custom: "Custom configuration",
 };
-export const policies = "2026-12-17-policies";
+export const policies = "2026-12-19-plans";
 export const contact = {
   email: "cristian@nevared.com",
   phone: "+1 (786) 493-4396",
@@ -65,26 +65,88 @@ export const dollars = (n) =>
     currency: "USD",
     minimumFractionDigits: n % 1 ? 2 : 0,
   }).format(n);
-export const estimate = (
-  config,
-  { model, count, daily, charge, days, percent, fixed },
-) => {
-  const rentals = count * daily * days,
-    unit = Math.round(charge * 100);
-  const gross = unit * rentals,
-    software = Math.round((gross * config.softwarePercent) / 100),
-    processing =
-      rentals * Math.round((unit * percent) / 100 + fixed * 100 + 1e-8);
-  const cost = config.stations.find((p) => p.slots === model).preorder * count;
-  const net = (gross - software - processing) / 100;
+// The same catalog lookup runs in the browser, in Pages and during export.
+// Null means manual pricing. Never extrapolate a discount to another quantity.
+export function equipment(config, model, qty, plan = "starter") {
+  const station = config.stations.find(
+    (s) => s.listed !== false && s.slots === Number(model),
+  );
+  if (!station || !Number.isInteger(qty) || qty < 1 || qty > 999) return null;
+  if (station.slots !== 8)
+    return {
+      unit: station.preorder,
+      total: station.preorder * qty,
+      commission: config.softwarePercent,
+    };
+  if (!Object.hasOwn(config.plans, plan)) return null;
+  const { name, commission, totals } = config.plans[plan];
+  const total = totals[qty] ?? null;
   return {
+    name,
+    commission,
+    total,
+    unit: total === null ? null : total / qty,
+    savings: total === null ? null : totals[1] * qty - total,
+  };
+}
+// Show the actual plan and bundle rate in each model picker.
+export function showStationRate(select, config, qty, plan) {
+  const option = select.querySelector('option[value="8"]');
+  const item = equipment(config, 8, qty, plan);
+  option.textContent =
+    "NevaRed 8" +
+    (!item
+      ? ""
+      : " · " +
+        (item.unit === null
+          ? "By quote"
+          : dollars(item.unit) + (qty > 1 ? " each" : "")));
+}
+export function estimate(
+  config,
+  { model, count, daily, charge, days, venue = 0, plan = "standard" },
+) {
+  const rentals = count * daily * days,
+    unit = Math.round(charge * 100),
+    gross = unit * rentals;
+  const selected = equipment(config, model, count, plan);
+  if (!selected) throw new RangeError("Invalid equipment selection");
+  // Round each transaction separately. Commission and venue share use period gross.
+  const processing =
+    rentals *
+    Math.round(
+      (unit * Math.round(config.readerPercent * 100) +
+        10000 * config.readerCents) /
+        10000,
+    );
+  const fee = (rate) => Math.round((gross * Math.round(rate * 100)) / 10000);
+  const software = fee(selected.commission),
+    locationFee = fee(venue);
+  const net = gross - software - processing - locationFee,
+    cost = selected.total;
+  const result = {
     gross: gross / 100,
     software: software / 100,
     processing: processing / 100,
-    net,
-    daily: net / days,
-    annual: net * 12,
+    venue: locationFee / 100,
+    net: net / 100,
+    daily: net / 100 / days,
+    annual: (net * 12) / 100,
     cost,
-    payback: net > 0 ? cost / net : null,
+    payback: net > 0 && cost !== null ? (cost * 100) / net : null,
+    commission: selected.commission,
   };
-};
+  if (model === 8) {
+    const starter = equipment(config, 8, count, "starter"),
+      standard = equipment(config, 8, count, "standard");
+    const saving = fee(starter.commission) - fee(standard.commission);
+    result.saving = saving / 100;
+    result.crossover =
+      saving > 0 && cost !== null
+        ? ((standard.total - starter.total) * 100) / saving
+        : null;
+    result.upgrade =
+      saving > 0 ? (config.upgrade * count * 100) / saving : null;
+  }
+  return result;
+}

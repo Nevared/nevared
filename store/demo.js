@@ -6,17 +6,17 @@ export function start({ $, all, dollars }) {
   const places = ["Harbor Café", "Northside Gym", "Vista Hotel"],
     fleet = [
       ["Counter", 8, 6, 0],
-      ["Patio", 4, 2, 0],
+      ["Patio", 8, 2, 0],
       ["Reception", 12, 11, 1],
       ["Lobby", 16, 1, 2],
     ];
   let active = "Overview",
     profiles = {};
   const initial = () => ({
-    hourly: 3,
+    hourly: 6,
     daily: 15,
     interval: 30,
-    free: 5,
+    free: 0,
     unlock: 0,
     cap: 35,
     deadline: 72,
@@ -56,7 +56,7 @@ export function start({ $, all, dollars }) {
       p = (profiles[id] ??= initial());
     const week = [6, 8, 5, 9, 10, 14, 12].map((n) => n + id);
     if (active === "Overview") {
-      demo.innerHTML = `<div class="split"><div><div class="kicker">Simulated · Past 7 days</div><h2>${dollars(week.reduce((a, b) => a + b, 0) * 4)} gross</h2><div class="chart">${week.map((n, i) => `<b title="${n} rentals"><svg preserveAspectRatio="none" viewBox="0 0 20 100" aria-hidden="true"><rect width="20" height="${100 - n * 5}" fill="#111514"/></svg></b>`).join("")}</div><small>Mon – Sun · ${week.join(", ")} rentals at $4 average</small></div><div>${line("Available", available + " of " + slots)}${line("Example payout", "$120") + line("Refunds", "$4") + line("Alerts", available <= 2 ? "Restock soon" : "None")}<button class="plain" id="edit">Edit pricing →</button></div></div>`;
+      demo.innerHTML = `<div class="split"><div><div class="kicker">Simulated · Past 7 days</div><h2>${dollars(week.reduce((a, b) => a + b, 0) * 4)} gross</h2><div class="chart">${week.map((n, i) => `<b title="${n} rentals"><svg preserveAspectRatio="none" viewBox="0 0 20 100" aria-hidden="true"><rect width="20" height="${100 - n * 5}" fill="#111514"/></svg></b>`).join("")}</div><small>Mon – Sun · ${week.join(", ")} rentals at $4 average</small></div><div>${line("Available", available + " of " + slots)}${line("Example payout", "$120") + line("Refunds", "$3") + line("Alerts", available <= 2 ? "Restock soon" : "None")}<button class="plain" id="edit">Edit pricing →</button></div></div>`;
       $("#edit").onclick = () => {
         active = "Pricing";
         draw();
@@ -64,11 +64,16 @@ export function start({ $, all, dollars }) {
     } else if (active === "Rentals")
       demo.innerHTML =
         "<h2>Example rentals</h2>" +
-        ["Active", "Returned", "Refunded", "Returned"]
+        ["Returned", "Active", "Refunded", "Returned"]
           .map((v, i) =>
             line(
-              label + " #" + (730 + id * 10 - i) + " · " + (9 + i) + ":30",
-              v + " · " + ["—", "$4", "$4", "$6"][i],
+              label +
+                " #" +
+                String(730 + id * 10 - i).padStart(4, "0") +
+                " · " +
+                (9 + i) +
+                ":30",
+              v + " · " + ["1 hour · $6", "—", "$3", "$6"][i],
             ),
           )
           .join("");
@@ -123,14 +128,14 @@ export function start({ $, all, dollars }) {
           p.unlock +
             Math.min(
               p.daily,
-              (Math.ceil(Math.max(0, 90 - p.free) / p.interval) *
+              (Math.ceil(Math.max(0, 60 - p.free) / p.interval) *
                 p.hourly *
                 p.interval) /
                 60,
             ),
         );
         $("#guest").innerHTML =
-          `<p>${dollars(p.hourly)} per hour, billed every ${p.interval} minutes after ${p.free} free minutes. ${dollars(p.unlock)} to unlock. Daily limit ${dollars(p.daily)}, rental limit ${dollars(p.cap)}.</p>${line("90 minutes", dollars(Math.round(cost * 100) / 100))}<p>Return within ${p.deadline} hours. A ${dollars(p.charge)} replacement charge may apply with prior consent.</p>`;
+          `<p>${dollars(p.hourly)} per hour, billed every ${p.interval} minutes after ${p.free} free minutes. ${dollars(p.unlock)} to unlock. Daily limit ${dollars(p.daily)}, rental limit ${dollars(p.cap)}.</p>${line("1 hour", dollars(Math.round(cost * 100) / 100))}<p>Return within ${p.deadline} hours. A ${dollars(p.charge)} replacement charge may apply with prior consent.</p>`;
       };
       $("#rates").oninput = update;
       update();

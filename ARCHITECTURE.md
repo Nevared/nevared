@@ -6,12 +6,12 @@
 
 | Responsibility | Entry point | Data or authority |
 | --- | --- | --- |
-| Storefront | store/pages.mjs → export-public.mjs → dist | Build-time catalog and local assets. Browser cart holds SKUs and quantities. pricing.json is authoritative. |
+| Storefront | store/pages.mjs → export-public.mjs → dist | Build-time catalog and local assets. Browser cart holds SKUs, quantities and the NevaRed 8 plan. The shared equipment lookup in store/catalog.js validates each listed bundle against pricing.json. pricing.json is authoritative. |
 | Guest sales | store/orders.js → /api/request, /api/customer, /api/checkout | Private order capability, no customer login. Only the server can set prices, approve a quote or reserve inventory. |
 | Business administration | store/manage.js → /api/manage | Single merchant operator. Server verifies the manager key for every call. This credential must never authorize station operators or other businesses. |
 | Perimeter | functions/_middleware.js → commerce/http.js | Host, stage, review cookie, body limit, origin, authentication, route selection, throttling and response controls. |
 | Transactions | commerce/engine.js, storage.js | D1 tables for settings, records, guard, events, outbox and limits. Local SQLite provides a compatible test adapter. |
-| Payments and fulfillment | commerce/payments.js, shipping.js, providers.js | Eligibility and signed processor callbacks, approved shipping lanes, Stripe Checkout and Resend sender with Zoho replies. The 10% fee belongs to rental income only. |
+| Payments and fulfillment | commerce/payments.js, shipping.js, providers.js | Eligibility and signed processor callbacks, approved shipping lanes, Stripe Checkout and Resend sender with Zoho replies. Commission applies to gross rental income only. Starter uses 30%, Standard and the other models use 10%. Processing is separate. |
 | Delivery and reconciliation | commerce/delivery.js, ops/maintenance.js | Atomic outbox, due-time claim, retry and supervised reconciliation. Scheduler is prepared and inactive. |
 | Simulation | tools/practice.mjs and practice-provider.mjs | Loopback-only process, private cookie, synthetic payment transport, signed test events, in-memory SQLite and captured mail. No provider credentials. No simulation endpoint in Pages. |
 | Future projects | store/demo.js, commerce/rental.js, preserved marketplace pages | UI examples and transition tests only. No station commands or multi-tenant access. |

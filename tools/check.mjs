@@ -3,17 +3,22 @@ import { studioAssets } from "../store/studio.mjs";
 import { gunzipSync } from "node:zlib";
 import fs from "node:fs";
 import config from "../pricing.json" with { type: "json" };
-import { pages } from "../store/pages.mjs";
+import { pages, stations, listedAsset } from "../store/pages.mjs";
 const files = fs
   .readdirSync("dist", { recursive: true })
   .filter((p) => !fs.statSync("dist/" + p).isDirectory());
 const expected = [
-  ...config.stations.map(
+  ...stations.map((p) => "downloads/nevared-" + p.slots + ".pdf"),
+  "downloads/venue-guide.pdf",
+  ...stations.map(
     ({ slots }) => "stations/" + slots + "/nevared-" + slots + ".txt",
   ),
   ...Object.keys(pages).map((k) => (k ? k + "/" : "") + "index.html"),
-  ...fs.readdirSync("store/media").map((f) => "media/" + f),
-  ...studioAssets.map((f) => "studio/" + f),
+  ...fs
+    .readdirSync("store/media")
+    .filter(listedAsset)
+    .map((f) => "media/" + f),
+  ...studioAssets.filter(listedAsset).map((f) => "studio/" + f),
   "app.js",
   "viewer.js",
   "viewer.css",
@@ -58,6 +63,16 @@ for (const k of files) {
     assert(
       body.indexOf("moov") > 0 && body.indexOf("moov") < body.indexOf("mdat"),
       k,
+    );
+    continue;
+  }
+  if (k.endsWith(".pdf")) {
+    assert.equal(
+      fs
+        .readFileSync("dist/" + k)
+        .subarray(0, 5)
+        .toString(),
+      "%PDF-",
     );
     continue;
   }
@@ -118,12 +133,31 @@ for (const landmark of [
 ]) {
   assert(read("index.html").includes(landmark), landmark);
 }
-assert.equal(config.stations[0].slots, 8);
+assert.equal(stations[0].slots, 8);
 assert.equal(config.softwarePercent, 10);
+assert.equal(stations[0].preorder, config.plans.starter.totals[1]);
+assert.equal(config.softwarePercent, config.plans.standard.commission);
+assert.equal(read("robots.txt"), "User-agent: *\nDisallow: /\n");
+const metaTitles = new Set(),
+  metaDescriptions = new Set();
+for (const doc of Object.values(pages)) {
+  const title = doc.match(/<title>(.*?)<\/title>/)[1],
+    desc = doc.match(/name="description" content="([^"]+)"/)[1];
+  assert(!/[<>]/.test(desc) && desc.length <= 160, title);
+  assert(!metaTitles.has(title) && !metaDescriptions.has(desc), title);
+  metaTitles.add(title);
+  metaDescriptions.add(desc);
+  assert(JSON.parse(doc.match(/ld\+json">(.*?)<\/script>/)[1]).url);
+  assert(
+    !/use fictional details|beta concept|interactive concept|on staging|planned future pric/i.test(
+      doc,
+    ),
+  );
+}
 assert.equal(config.initialBatch.enabled, false);
-for (const p of config.stations) {
+for (const p of stations) {
   const price = (n) => "$" + n.toLocaleString("en-US");
-  assert(read("stations/index.html").includes(price(p.future)));
+  assert(read("stations/index.html").includes(price(p.preorder)));
   assert(
     read("stations/" + p.slots + "/index.html").includes(price(p.preorder)),
   );
@@ -164,7 +198,7 @@ for (const route of [
   "preorder/",
   "shipping/",
   "preorders/",
-  ...config.stations.map(({ slots }) => "stations/" + slots + "/"),
+  ...stations.map(({ slots }) => "stations/" + slots + "/"),
 ]) {
   assert(
     read(route + "index.html").includes("up to 2 months from payment"),

@@ -11,6 +11,8 @@ node_modules/
 *.csv
 *.xlsx
 *.pdf
+!store/downloads/nevared-*.pdf
+!store/downloads/venue-guide.pdf
 *.zip
 *.tar*
 *.log
