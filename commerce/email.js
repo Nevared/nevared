@@ -2,6 +2,10 @@ const site = "https://nevared.com";
 const preview = "https://v3.nevared.pages.dev";
 const contact = "cristian@nevared.com";
 const copy = {
+  "Delivery address received": [
+    "Delivery details saved",
+    "We’ll review shipping and tax for your requested equipment. No payment has been taken.",
+  ],
   "Quote requested": [
     "We received your quote request",
     "We’ll review your equipment and shipping details. No payment has been taken. Keep this email for private access to your request.",

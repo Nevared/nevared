@@ -133,7 +133,7 @@ export function gallery(id, name, labels) {
 const chapters = [
   [
     "Rent",
-    "Review the price and authorize payment at the station. Pull out the released power bank.",
+    "Tap to rent at $3 per 30 minutes. Pull the power bank from the unlocked dock.",
   ],
   [
     "Charge",
@@ -141,7 +141,7 @@ const chapters = [
   ],
   [
     "Return",
-    "Slide the bank into an open dock at an eligible station. Wait for the return confirmation.",
+    "Slide the bank into an open dock at a participating station. The receipt shows $6 for one hour.",
   ],
 ];
 export const walkthrough = `<div class="walkthrough">
@@ -149,12 +149,12 @@ export const walkthrough = `<div class="walkthrough">
     <img src="/studio/preview-rent.webp" alt="NevaRed 8 releasing a power bank from the lower right dock" loading="lazy" decoding="async" width="820" height="656">
     <video hidden muted playsinline preload="none" aria-label="Silent rental demonstration. The three steps are described alongside."></video>
     <button type="button" hidden class="playFilm"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9z"/></svg><span>Play demo</span></button>
-    <span class="filmTime">0:09</span>
+    <span class="filmTime">0:18</span><a hidden class="btn filmCompare" href="/pricing/">Compare Plans →</a>
   </div>
   <div class="chapters">
-    <div class="kicker">Guest experience</div>
+    <div class="kicker">3D rental preview · Sample transaction</div>
     <h2>Power on the move.</h2>
     <div role="group" aria-label="Rental steps">${chapters.map(([name, copy], i) => `<button type="button" data-chapter="${i}" aria-pressed="${i === 0}"><span>0${i + 1}</span><span><b>${name}</b>${copy}</span></button>`).join("")}</div>
-    <small>Illustration of the planned rental experience.</small>
+    <small>Simulated payment and Operator activity. Service and reader integration are subject to confirmation.</small>
   </div>
 </div><div class="protection"><h3>NevaRed Protection</h3><p>Operators set a return deadline and disclose a replacement charge. Collection requires consent and may fail.</p><a href="/rentals/">Rental terms →</a></div>`;

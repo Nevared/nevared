@@ -5,7 +5,7 @@ import { localDb } from "../tools/local-db.mjs";
 import { engine } from "../commerce/engine.js";
 import { handle } from "../commerce/http.js";
 import { hash } from "../commerce/providers.js";
-import { estimate, policies } from "../store/catalog.js";
+import { equipment, estimate, policies } from "../store/catalog.js";
 import prices from "../pricing.json" with { type: "json" };
 const home = "https://v3.nevared.pages.dev";
 const day = (n) =>
@@ -14,6 +14,7 @@ const order = {
   name: "Example",
   kind: "order",
   cart: { 8: 1 },
+  plan: "starter",
   email: "customer@example.invalid",
   country: "US",
   state: "FL",
@@ -142,15 +143,16 @@ async function fixture(cap = 1) {
   };
 }
 test("server totals, multiple products, eligibility and per-batch limits", async () => {
-  const { a, quote, setup, batch } = await fixture(2);
+  const { a, quote, setup, batch } = await fixture(3);
   await setup({ action: "accessory", sku: "bank", cents: 3000 });
-  const x = await quote({ ...order, cart: { 4: 1, 8: 2, bank: 2 }, total: 1 });
-  assert.equal(x.total, 248700);
+  await assert.rejects(quote({ ...order, cart: { 4: 1 } }));
+  assert.equal(equipment(prices, 4, 1), null);
+  const x = await quote({ ...order, cart: { 8: 3, bank: 2 }, total: 1 });
+  assert.equal(x.total, 254700);
   assert(x.pay);
   await a.checkout(x.key, x.version, true);
   assert.deepEqual((await a.settings()).batches[order.batch].used, {
-    4: 1,
-    8: 2,
+    8: 3,
     bank: 2,
   });
   await assert.rejects(setup({ ...batch, capacity: { 8: 1 } }));
@@ -304,13 +306,10 @@ test("calculator shows only elected costs, handles zero rentals and no payback",
     daily: 4,
     days: 30,
     charge: 5,
-    percent: 2.9,
-    fixed: 0.3,
-    venue: 0,
   };
-  assert.equal(estimate(prices, base).net, 486);
+  assert.equal(estimate(prices, base).net, 517.2);
   assert.equal(estimate(prices, { ...base, daily: 0 }).payback, null);
-  assert.equal(estimate(prices, { ...base, venue: 10 }).net, 426);
+  assert.equal(estimate(prices, { ...base, venue: 10 }).net, 457.2);
 });
 import { transition } from "../commerce/rental.js";
 import { gateway } from "../commerce/providers.js";
@@ -946,4 +945,150 @@ test("a preorder cannot enter checkout beyond two calendar months", async () => 
   await assert.rejects(a.checkout(far.key, far.version, true));
   await setup({ ...batch, end: preorderDeadline(new Date()) });
   assert.equal((await quote()).pay, true);
+});
+
+test("authoritative plan totals, commissions and quote-only quantities", async () => {
+  const { quote, a } = await fixture(100);
+  for (const [plan, commission, totals] of [
+    ["starter", 30, [849, 2457, 3995, 7790]],
+    ["standard", 10, [1099, 3147, 4995, 9490]],
+  ]) {
+    for (const [i, qty] of [1, 3, 5, 10].entries()) {
+      const x = await quote({
+        ...order,
+        plan,
+        cart: { 8: qty },
+        price: 1,
+        total: 1,
+        commission: 0,
+      });
+      assert.equal(x.lines[0].price * qty, totals[i] * 100);
+      assert.equal(x.lines[0].commission, commission);
+      assert.equal(x.total, totals[i] * 100 + 3000);
+      assert(x.pay);
+    }
+    for (const qty of [2, 4, 6, 9, 11, 19, 20, 999]) {
+      const x = await a.request({ ...order, plan, cart: { 8: qty } });
+      const info = await a.status(x.key);
+      assert.equal(info.lines[0].price, null);
+      assert(!info.pay);
+    }
+  }
+  for (const plan of ["invalid", "__proto__", undefined, ["starter"]])
+    await assert.rejects(a.request({ ...order, plan }));
+});
+test("calculator uses catalog bundles and separate per-rental, venue and plan charges", () => {
+  for (const count of [1, 3, 5, 10, 2, 20]) {
+    const input = {
+      model: 8,
+      count,
+      charge: 5,
+      daily: 3,
+      days: 30,
+      venue: 15,
+    };
+    const a = estimate(prices, { ...input, plan: "starter" }),
+      b = estimate(prices, input);
+    assert.equal(a.cost, prices.plans.starter.totals[count] ?? null);
+    assert.equal(b.cost, prices.plans.standard.totals[count] ?? null);
+    assert.equal(a.processing, (1710 * count) / 100);
+    assert.equal(a.venue, 67.5 * count);
+    assert.equal(
+      Math.round(b.net * 100) - Math.round(a.net * 100),
+      9000 * count,
+    );
+    assert.equal(b.upgrade, 349 / 90);
+    assert.equal(
+      b.crossover,
+      a.cost === null ? null : (b.cost - a.cost) / (90 * count),
+    );
+    assert.equal(b.processing, (1710 * count) / 100);
+  }
+});
+test("ZIP-only quote needs a private, versioned address before approval", async () => {
+  const { a } = await fixture();
+  const { id, key } = await a.request({
+    ...order,
+    shortQuote: true,
+    street: undefined,
+    city: undefined,
+    state: undefined,
+  });
+  const fields = {
+    id,
+    action: "quote",
+    version: 1,
+    shipping: 100,
+    tax: 0,
+    reviewed: true,
+    reply: "Confirmed kit",
+  };
+  await assert.rejects(a.admin(fields), /delivery address/);
+  const request = { ...order, key, action: "address", version: 1 };
+  await assert.rejects(a.customer({ ...request, state: "" }));
+  await a.customer(request);
+  await assert.rejects(a.customer(request));
+  await a.admin({ ...fields, version: 2 });
+  assert((await a.status(key)).pay);
+});
+test("manual NevaRed 8 quotes remain ineligible even with inventory and a reviewed price", async () => {
+  const { a, env, calls } = await fixture(50);
+  const { id, key } = await a.request({
+    ...order,
+    plan: "standard",
+    cart: { 8: 7 },
+    price: 10,
+  });
+  const review = {
+    action: "quote",
+    id,
+    version: 1,
+    shipping: 1100,
+    tax: 900,
+    reviewed: true,
+    reply: "Sample configuration",
+  };
+  await assert.rejects(a.admin(review), /custom price/);
+  await a.admin({ ...review, custom: { 8: 100000 } });
+  const record = await a.status(key);
+  assert.equal(record.total, 702000);
+  assert.equal(record.lines[0].commission, 10);
+  assert.equal(record.pay, false);
+  await assert.rejects(a.checkout(key, record.version, true));
+  assert.equal(calls.create, 0);
+  const notices = env.DB.prepare("SELECT * FROM outbox ORDER BY rowid")
+    .all()
+    .results.map((m) => renderMail(m, false).text);
+  assert.match(
+    notices[0],
+    /7 × NevaRed 8 · Standard · 10% rental commission · Custom quote/,
+  );
+  assert.match(
+    notices[1],
+    /7 × NevaRed 8 · Standard · 10% rental commission · \$7000.00/,
+  );
+  assert.match(notices[1], /Payment processing is separate/);
+});
+test("a station upgrade inquiry cannot authorize payment or modify another request", async () => {
+  const { a, env, calls } = await fixture();
+  const original = await a.request(order);
+  const request = await a.request({
+    ...order,
+    kind: "upgrade",
+    message: "Counter 01",
+    plan: "standard",
+  });
+  const receipt = await a.status(request.key);
+  assert.equal(receipt.kind, "upgrade");
+  assert.equal(receipt.pay, false);
+  assert.deepEqual(receipt.lines, []);
+  assert.equal((await a.status(original.key)).lines[0].commission, 30);
+  const mail = env.DB.prepare(
+    "SELECT * FROM outbox ORDER BY rowid DESC LIMIT 1",
+  ).first();
+  assert.match(
+    renderMail(mail, false).text,
+    /\$349 per station. No change until confirmed/,
+  );
+  assert.equal(calls.create, 0);
 });

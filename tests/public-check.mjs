@@ -45,7 +45,9 @@ mkdirSync("test-results", { recursive: true });
 try {
   if (
     remote &&
-    ["https://v3.nevared.pages.dev", "https://main.nevared.pages.dev"].includes(origin) &&
+    ["https://v3.nevared.pages.dev", "https://main.nevared.pages.dev"].includes(
+      origin,
+    ) &&
     process.env.REVIEW === "1"
   ) {
     const login = await ctx.request.post(origin + "/unlock", {
@@ -124,20 +126,21 @@ try {
   await click("#menu");
   await click('nav a[href="/calculator/"]');
   await p.locator("body[data-ready]").waitFor();
-  assert.equal(await val("#monthly"), "$486");
+  assert.equal(await val("#monthly"), "$467.10");
   await fill("daily", "0");
   assert.equal(await val("#n-payback"), "No payback");
   await fill("daily", "10");
-  await fill("count", "2");
-  await click("#estimate summary");
-  await fill("venue", "10");
+  await fill("count", "3");
+  assert.equal(await p.locator("#estimate [name=method]").count(), 0);
+  assert.equal(await p.locator('[name="venue"]').count(), 1);
+  await fill("days", "25");
   await p.locator("body[data-ready]").waitFor();
-  assert.equal(await val("#monthly"), "$2,130");
+  assert.equal(await val("#monthly"), "$3,892.50");
   await click("#choose");
   await p.waitForURL("**/cart/");
   await p.locator(".sum").waitFor();
-  assert.match(await val(".sum"), /1,698/);
-  await go("/stations/4/");
+  assert.match(await val(".sum"), /3,147/);
+  await go("/stations/12/");
   await click(".add button");
   await go("/accessories/");
   await click(".add button");
@@ -146,28 +149,29 @@ try {
   await p.fill('[data-qty="8"]', "1");
   await p.press('[data-qty="8"]', "Tab");
   await p.locator(".sum").waitFor();
-  assert.match(await val(".sum"), /1,548/);
+  assert.match(await val(".sum"), /2,248/);
   await click('[data-remove="bank"]');
   await click("#share");
   await p.waitForFunction(() =>
     document.querySelector("#toast").innerText.includes("copied"),
   );
-  await go("/preorder/?slots=4&qty=3");
-  assert.equal(await val("#total"), "$2,097");
+  await go("/preorder/?slots=12&qty=3");
+  assert.equal(await val("#total"), "$3,447");
   await p.selectOption("#plan select", "custom");
   assert.equal(await val("#total"), "Quote required");
   await go("/demo/");
   for (const t of ["Rentals", "Stations", "Locations", "Pricing"])
     await p.getByRole("button", { name: t, exact: true }).click();
-  await fill("hourly", "4");
   assert.match(await val("#guest"), /\$6/);
+  await fill("hourly", "4");
+  assert.match(await val("#guest"), /\$4/);
   await fill("charge", "25");
   assert.match(await val("#guest"), /\$25/);
   await click("#apply");
   await p.selectOption("#device", "1");
   assert.equal(await p.inputValue("[name=hourly]"), "4");
   await p.selectOption("#location", "1");
-  assert.equal(await p.inputValue("[name=hourly]"), "3");
+  assert.equal(await p.inputValue("[name=hourly]"), "6");
   await click("#reset");
   await p.locator(".chart").waitFor();
   if (
@@ -181,9 +185,7 @@ try {
         name: "NevaRed QA",
         email: "qa@example.invalid",
         message: "Fictional QA request",
-        ...(path === "checkout"
-          ? { street: "Test street", city: "Sample", state: "FL", zip: "33440" }
-          : {}),
+        ...(path === "checkout" ? { zip: "33440" } : {}),
       }))
         await fill(k, v);
       if (path === "checkout") await p.check("[name=agree]");
@@ -228,7 +230,7 @@ try {
       await fill("cutoff", day(8));
       await fill("start", day(10));
       await fill("end", day(20));
-      await fill("qty-4", "5");
+      assert.equal(await p.locator("[name=qty-4]").count(), 0);
       await fill("qty-8", "3");
       await p.check("[name=enabled]");
       const saved = await operation("[data-submit=batch] button");

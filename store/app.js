@@ -1,5 +1,11 @@
 import prices from "./prices.js";
-import { estimate, dollars, extras } from "./catalog.js";
+import {
+  estimate,
+  dollars,
+  extras,
+  equipment,
+  showStationRate,
+} from "./catalog.js";
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
@@ -47,6 +53,16 @@ function toggle(open) {
     open ? "Close navigation" : "Open navigation",
   );
 }
+for (const link of nav.querySelectorAll("a")) {
+  if (location.pathname === link.pathname)
+    link.setAttribute("aria-current", "page");
+}
+document.addEventListener("click", (e) => {
+  if (nav.classList.contains("open") && !menu.contains(e.target)) toggle(false);
+});
+nav.addEventListener("focusout", (e) => {
+  if (e.relatedTarget && !nav.contains(e.relatedTarget)) toggle(false);
+});
 menu.onclick = () => toggle(!nav.classList.contains("open"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && nav.classList.contains("open")) {
@@ -63,8 +79,12 @@ function notice(text, cart = false) {
 }
 const valid = (id, q) =>
   Object.hasOwn(names, id) && Number.isInteger(q) && q >= 1 && q <= 999;
-let cart = {};
+let cart = {},
+  selectedPlan = "starter";
+const validPlan = (p) => Object.hasOwn(prices.plans, p);
 try {
+  const storedPlan = localStorage.getItem("nevared.plan");
+  if (validPlan(storedPlan)) selectedPlan = storedPlan;
   cart = Object.fromEntries(
     Object.entries(
       JSON.parse(localStorage.getItem("nevared.cart") || "{}"),
@@ -73,13 +93,20 @@ try {
 } catch {}
 function save() {
   try {
+    localStorage.setItem("nevared.plan", selectedPlan);
     localStorage.setItem("nevared.cart", JSON.stringify(cart));
   } catch {
     notice("Enable browser storage to keep your cart.");
   }
   $("#basket").textContent = Object.values(cart).reduce((a, b) => a + b, 0);
 }
-function add(id, q, go = false) {
+function add(id, q, go = false, plan = "starter") {
+  if (id === "8" && cart[8] && plan !== selectedPlan)
+    return notice(
+      "Your cart has a different plan. Change it in the cart first.",
+      true,
+    );
+  if (id === "8") selectedPlan = plan;
   if (!valid(id, (cart[id] || 0) + q))
     return notice("Use 1 to 999 per item. Contact us for larger orders.");
   cart[id] = (cart[id] || 0) + q;
@@ -99,10 +126,42 @@ window.addEventListener("pageshow", (e) => {
 });
 for (const form of all(".add")) {
   const id = form.dataset.id;
+  if ($(".product") && Number(id)) {
+    const quote = document.querySelector('a[href="/quote/?model=' + id + '"]');
+    form.addEventListener("input", () => {
+      if (!quote) return;
+      const url = new URL("/quote/", location.origin);
+      url.searchParams.set("model", id);
+      url.searchParams.set("qty", form.elements.qty.value);
+      if (form.elements.plan)
+        url.searchParams.set("plan", form.elements.plan.value);
+      quote.href = url.href;
+    });
+  }
+  if (id === "8" && $("#selectedCost")) {
+    form.oninput = () => {
+      const qty = form.elements.qty.valueAsNumber;
+      const item = equipment(prices, 8, qty, form.elements.plan.value);
+      $("#selectedCost").textContent = !item
+        ? "Check quantity"
+        : item.total
+          ? dollars(item.total)
+          : "Custom quote";
+      $(".product .price small").textContent = item?.unit
+        ? dollars(item.unit) + " each · " + item.commission + "% commission"
+        : "Price by request";
+    };
+    form.oninput();
+  }
   if ($(".product")) stat("product_view", id);
   form.onsubmit = (e) => {
     e.preventDefault();
-    add(id, Number(form.elements.qty.value), Number(id) > 8);
+    add(
+      id,
+      Number(form.elements.qty.value),
+      Number(id) > 8,
+      form.elements.plan?.value,
+    );
   };
 }
 async function share(url) {
@@ -130,6 +189,9 @@ if ($("#cart")) {
       el.className = "btn";
       el.textContent = "Load shared selection · Replace cart";
       el.onclick = () => {
+        selectedPlan = validPlan(params.get("plan"))
+          ? params.get("plan")
+          : "starter";
         cart = items;
         save();
         el.remove();
@@ -143,7 +205,9 @@ if ($("#cart")) {
     $("#share").onclick = () =>
       share(
         location.origin +
-          "/cart/?items=" +
+          "/cart/?plan=" +
+          selectedPlan +
+          "&items=" +
           Object.entries(cart)
             .map((a) => a.join("-"))
             .join(","),
@@ -156,20 +220,36 @@ if ($("#cart")) {
     let sum = 0,
       rows = Object.entries(cart)
         .map(([id, q]) => {
-          const price = units[id],
-            pic = price
+          const item = equipment(prices, id, q, selectedPlan),
+            price = item?.unit,
+            pic = units[id]
               ? id
               : ["bank", "five", "ten"].includes(id)
                 ? "bank"
                 : null;
           sum += (price || 0) * q;
-          return `<div class="cartRow">${pic ? cartPhoto(pic) : '<span class="emptyPic"></span>'}<div>${names[id]}${!price || +id > 8 ? " · Quote" : ""}<button data-remove="${id}">Remove</button></div><input type="number" aria-label="${names[id]} quantity" min="1" max="999" value="${q}" data-qty="${id}"><b>${price ? dollars(q * price) : "By quote"}</b></div>`;
+          return `<div class="cartRow">${pic ? cartPhoto(pic) : '<span class="emptyPic"></span>'}<div>${names[id]}${
+            id === "8"
+              ? `<label>Plan<select id="cartPlan">${Object.entries(prices.plans)
+                  .map(
+                    ([key, p]) =>
+                      `<option value="${key}" ${key === selectedPlan ? "selected" : ""}>${p.name} · ${p.commission}%</option>`,
+                  )
+                  .join("")}</select></label>`
+              : ""
+          }${!price || +id > 8 ? " · Quote" : ""}<button data-remove="${id}">Remove</button></div><input type="number" aria-label="${names[id]} quantity" min="1" max="999" value="${q}" data-qty="${id}"><b>${price ? dollars(q * price) : "By quote"}</b></div>`;
         })
         .join("");
     $("#cart").innerHTML = rows
       ? rows +
         `<div class="line sum"><b>Listed hardware estimate</b><b>${sum ? dollars(sum) : "By quote"}</b></div><p class="note">Excludes unpriced items, shipping and tax. Final configuration and charges require review.</p>`
       : '<p>Your cart is empty. <a href="/stations/">Shop stations</a></p>';
+    if ($("#cartPlan"))
+      $("#cartPlan").onchange = (e) => {
+        selectedPlan = e.target.value;
+        save();
+        draw();
+      };
     for (const e of all("#cartActions,#order")) e.hidden = !rows;
     for (const e of all("[data-remove]"))
       e.onclick = () => {
@@ -197,21 +277,37 @@ if ($("#plan")) {
   )
     m.value = params.get("slots");
   if (valid(m.value, +params.get("qty"))) q.value = params.get("qty");
-  f.oninput = () =>
-    ($("#total").textContent = !q.checkValidity()
+  if (validPlan(params.get("plan"))) f.elements.plan.value = params.get("plan");
+  f.oninput = () => {
+    f.querySelector(".planSelect").hidden = m.value !== "8";
+    showStationRate(m, prices, +q.value, f.elements.plan.value);
+    const selection = equipment(
+      prices,
+      m.value,
+      +q.value,
+      f.elements.plan.value,
+    );
+    $("#total").textContent = !q.checkValidity()
       ? "Check quantity"
-      : units[m.value]
-        ? dollars(units[m.value] * q.value)
-        : "Quote required");
+      : selection?.total
+        ? dollars(selection.total)
+        : "Quote required";
+  };
   f.oninput();
   f.onsubmit = (e) => {
     e.preventDefault();
-    add(m.value, +q.value, true);
+    add(m.value, +q.value, true, f.elements.plan.value);
   };
   $("#copy").onclick = () => {
     if (f.reportValidity())
       share(
-        location.origin + "/preorder/?slots=" + m.value + "&qty=" + q.value,
+        location.origin +
+          "/preorder/?slots=" +
+          m.value +
+          "&qty=" +
+          q.value +
+          "&plan=" +
+          f.elements.plan.value,
       );
   };
 }
@@ -468,6 +564,8 @@ if ($(".walkthrough")) {
     poster = $(".film img"),
     steps = all("[data-chapter]");
   const names = ["rent", "charge", "return"];
+  const cue = [0, 8, 12];
+  const compare = $(".filmCompare");
   const descriptions = [
     "NevaRed 8 releasing a power bank from the lower right dock",
     "A phone charging from a power bank through its integrated cable",
@@ -484,7 +582,8 @@ if ($(".walkthrough")) {
     poster.alt = descriptions[i];
     poster.hidden = false;
     player.hidden = true;
-    start = i * 3;
+    start = cue[i];
+    compare.hidden = true;
     select(i);
   };
   const state = () => {
@@ -512,7 +611,7 @@ if ($(".walkthrough")) {
           show(i);
           state();
         } else {
-          player.currentTime = i * 3;
+          player.currentTime = cue[i];
           select(i);
         }
       }),
@@ -527,11 +626,14 @@ if ($(".walkthrough")) {
   };
   player.ontimeupdate = () => {
     if (player.hidden) return;
-    const chapter = Math.min(2, Math.floor(player.currentTime / 3));
+    const chapter =
+      player.currentTime >= cue[2] ? 2 : player.currentTime >= cue[1] ? 1 : 0;
+    compare.hidden = player.currentTime < 15;
     if (active !== chapter) select(chapter);
   };
   player.onended = () => {
     state();
+    compare.hidden = false;
     stat("demo_complete", "8");
   };
   const fallback = () => {
@@ -563,6 +665,18 @@ if ($(".walkthrough")) {
       if (error.name !== "AbortError" && !play.hidden) fallback();
     }
   };
+  const watch = $('a[href="#rental-demo"]');
+  if (watch)
+    watch.addEventListener("click", () => {
+      if (
+        !play.hidden &&
+        player.paused &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        $(".film").scrollIntoView({ behavior: "instant", block: "center" });
+        play.click();
+      }
+    });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
   });
@@ -588,26 +702,76 @@ if ($("#estimate")) {
   const f = $("#estimate");
   f.onsubmit = (e) => e.preventDefault();
   f.addEventListener("input", () => stat("calculator_used"), { once: true });
+  for (const button of all("[data-traffic]"))
+    button.onclick = () => {
+      f.elements.daily.value = button.dataset.traffic;
+      f.elements.daily.dispatchEvent(new Event("input", { bubbles: true }));
+    };
   paired(f, () => {
-    let ok = f.checkValidity();
+    const eight = f.elements.model.value === "8";
+    showStationRate(
+      f.elements.model,
+      prices,
+      f.elements.count.valueAsNumber,
+      f.elements.plan.value,
+    );
+    for (const button of all("[data-traffic]"))
+      button.setAttribute(
+        "aria-pressed",
+        String(+button.dataset.traffic === f.elements.daily.valueAsNumber),
+      );
+    f.querySelector(".planSelect").hidden = !eight;
+    const ok = f.checkValidity();
     $("#choose").disabled = !ok;
     const inputs = Object.fromEntries(
-      [...new FormData(f)].map(([k, v]) => [k, Number(v)]),
+      [...new FormData(f)].map(([k, v]) => [k, k === "plan" ? v : Number(v)]),
     );
+
+    $("#comparison").hidden = !eight || !ok;
+    if (!ok) {
+      $("#monthly").textContent = "Check inputs";
+      for (const el of all('[id^="n-"]')) el.textContent = "—";
+      return;
+    }
     const r = estimate(prices, inputs);
-    $("#monthly").textContent = ok ? dollars(r.net) : "Check inputs";
+    $("#commissionLabel").textContent = "NevaRed · " + r.commission + "%";
+    if (eight) {
+      const months = (n) =>
+        n === null
+          ? "No crossover at this volume"
+          : (Math.ceil(n * 10) / 10).toFixed(1) + " months";
+      $("#comparison").innerHTML =
+        `<b>Standard saves ${dollars(r.saving)} per month in commission</b><p>New purchase · ${r.cost === null ? "A custom quote is needed to compare costs." : "Extra cost recovered in " + months(r.crossover) + "."}</p><p>Existing Starter · ${dollars(prices.upgrade)} upgrade per station. ${months(r.upgrade)} to recover the fee at this volume.</p><small>Assumes equal traffic per station and unchanged rates. This compares commission only.</small>`;
+      if (!r.saving)
+        $("#comparison").innerHTML =
+          "<p>No commission savings at this volume. Neither price difference can be recovered from rental fees.</p>";
+    }
+    $("#monthly").textContent = dollars(r.net);
     for (const [k, v] of Object.entries(r))
       if ($("#n-" + k))
-        $("#n-" + k).textContent = !ok
-          ? "—"
-          : k === "payback"
-            ? v === null
-              ? "No payback"
-              : v.toFixed(1) + " mo"
-            : dollars(Math.round(v * 100) / 100);
+        $("#n-" + k).textContent =
+          (k === "cost" || k === "payback") && r.cost === null
+            ? "By quote"
+            : k === "payback"
+              ? v === null
+                ? "No payback"
+                : v.toFixed(1) + " mo"
+              : dollars(Math.round(v * 100) / 100);
     $("#choose").innerHTML =
-      inputs.model > 8 ? "Request a quote →" : "Add to cart →";
-    $("#choose").onclick = () => add(String(inputs.model), inputs.count, true);
+      inputs.model > 8 || r.cost === null
+        ? "Request a quote →"
+        : "Add to cart →";
+    $("#choose").onclick = () =>
+      r.cost === null || inputs.model > 8
+        ? location.assign(
+            "/quote/?model=" +
+              inputs.model +
+              "&qty=" +
+              inputs.count +
+              "&plan=" +
+              inputs.plan,
+          )
+        : add(String(inputs.model), inputs.count, true, inputs.plan);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       $("#monthly").animate([{ opacity: 0.67 }, { opacity: 1 }], {
         duration: 180,
@@ -616,10 +780,10 @@ if ($("#estimate")) {
 }
 if ($("#sample-rate"))
   paired($("#sample-rate"), () => {
-    const n = $("[name=hour]"),
+    const n = $("[name=halfHour]"),
       v = n.valueAsNumber;
     $("#sample-display").textContent = n.checkValidity()
-      ? "$" + v.toFixed(2) + " / hour"
+      ? "$" + v.toFixed(2) + " / 30 min"
       : "Check rate";
     $("#sample-total").textContent = n.checkValidity()
       ? "$" + (v * 2).toFixed(2)
@@ -637,6 +801,7 @@ const common = {
   names,
   notice,
   cart,
+  getPlan: () => selectedPlan,
   save,
 };
 if ($("#order,#message,#track"))
@@ -645,3 +810,49 @@ if ($("#login")) await import("./manage.js").then((m) => m.start(common));
 
 for (const b of all("#login button,#track button")) b.disabled = false;
 document.body.dataset.ready = "true";
+const quantity = $("#bundleQty");
+if (quantity) {
+  const update = () => {
+    const qty = quantity.valueAsNumber,
+      valid = quantity.checkValidity();
+    for (const button of all("[data-quantity]"))
+      button.setAttribute(
+        "aria-pressed",
+        String(
+          +button.dataset.quantity === qty ||
+            (+button.dataset.quantity === 20 && qty >= 20),
+        ),
+      );
+    const custom = $("[data-custom-quote]");
+    if (custom) custom.href = valid ? "/quote/?qty=" + qty : "/quote/";
+    for (const card of all("[data-plan]")) {
+      const plan = card.dataset.plan,
+        item = equipment(prices, 8, qty, plan);
+      const set = (key, value) =>
+        (card.querySelector("[data-" + key + "]").textContent = value);
+      set(
+        "count",
+        valid
+          ? "Total for " + qty + " station" + (qty === 1 ? "" : "s")
+          : "Enter 1–999 stations",
+      );
+      set(
+        "price",
+        !valid ? "—" : item.total ? dollars(item.total) : "Custom quote",
+      );
+      set("unit", item?.unit ? dollars(item.unit) : "By quote");
+      set("saving", item?.savings != null ? dollars(item.savings) : "—");
+      const link = card.querySelector("a");
+      link.hidden = !valid;
+      link.href = "/quote/?plan=" + plan + "&qty=" + qty;
+    }
+  };
+  quantity.oninput = update;
+  for (const button of all("[data-quantity]"))
+    button.onclick = () => {
+      quantity.value = button.dataset.quantity;
+      update();
+    };
+  if (valid("8", +params.get("qty"))) quantity.value = params.get("qty");
+  update();
+}

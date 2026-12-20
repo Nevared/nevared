@@ -37,6 +37,7 @@ if (!process.argv.includes("--build-only")) {
   } finally {
     local.close();
   }
+  run("tests/plans.mjs");
   run("tests/practice.mjs");
   run("tests/orders.mjs");
   run("tools/measure.mjs");

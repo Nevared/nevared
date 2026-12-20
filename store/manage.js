@@ -48,11 +48,14 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
    input("cutoff", "Cutoff · 00:00 UTC", b.cutoff, "date") +
      input("start", "Dispatch start", b.start, "date") +
      input("end", "Dispatch end", b.end, "date") +
-     ["8", "4", ...skus]
+     ["8", ...(names[4] || b.used[4] ? ["4"] : []), ...skus]
        .map((k) =>
          cents(
            "qty-" + k,
-           names[k] + " capacity · " + (b.used[k] || 0) + " allocated",
+           (names[k] || "Legacy station " + k) +
+             " capacity · " +
+             (b.used[k] || 0) +
+             " allocated",
            b.capacity[k] || 0,
          ),
        )
@@ -70,14 +73,14 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   function record(o) {
     const order = o.kind === "order";
     return `<article class="panel record" data-id="${o.id}"><small>${o.id} · ${esc(o.kind)} · ${esc(o.status)} · ${new Date(o.created).toLocaleString()}</small><h2>${esc(o.name)}</h2><p>${esc(o.email)}<br>${esc([o.street, o.city, o.state, o.zip, o.country].filter(Boolean).join(", "))}</p>
- <p>${esc(o.message)}</p>${order ? `<b>${o.batch} · ${o.lines.map((l) => l.qty + " × " + esc(l.name)).join(", ")}</b>` : ""}
+ <p>${esc(o.message)}</p>${order && !o.street ? "Awaiting delivery address" : ""}${order ? `<b>${o.batch} · ${o.lines.map((l) => l.qty + " × " + esc(l.name) + (l.price ? " · " + dollars((l.qty * l.price) / 100) : " · By quote")).join(", ")}</b>` : ""}
  ${o.total != null ? `<p>${dollars(o.total / 100)} total · Dispatch ${o.start} to ${o.end}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
  ${o.quoteTerms ? `<p><b>Approved kit</b> · ${esc(o.quoteTerms)}<br>Shipping ${dollars(o.shipping / 100)} · Tax ${dollars(o.tax / 100)}</p>` : ""}
  ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
  ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
  ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
  ${
-   order && ["received", "quoted"].includes(o.status)
+   order && o.street && ["received", "quoted"].includes(o.status)
      ? `<details><summary>Approve shipping and quote</summary>${submit(
          "quote",
          "Approve quote",
@@ -88,7 +91,11 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
          ) +
            cents("tax", "Verified tax in cents", o.tax) +
            o.lines
-             .filter((l) => !Number(l.sku) && !data.settings.accessories[l.sku])
+             .filter(
+               (l) =>
+                 l.custom ||
+                 (!Number(l.sku) && !data.settings.accessories[l.sku]),
+             )
              .map((l) =>
                cents(
                  "custom-" + l.sku,
@@ -154,6 +161,8 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
         "kind",
         "status",
         "batch",
+        "plan",
+        "commission",
         "shipping",
         "tax",
         "total",
@@ -163,7 +172,17 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
       const lines = [
         keys.join(","),
         ...orders.map((o) =>
-          keys.map((k) => JSON.stringify(String(o[k] ?? ""))).join(","),
+          keys
+            .map((k) =>
+              JSON.stringify(
+                String(
+                  (k === "plan" || k === "commission"
+                    ? o.lines.find((l) => l.sku === "8")?.[k]
+                    : o[k]) ?? "",
+                ),
+              ),
+            )
+            .join(","),
         ),
       ];
       const a = document.createElement("a");

@@ -1972,3 +1972,417 @@ html:has(dialog[open]) {
     display: none;
   }
 }
+
+/* Storefront typography and touch targets */
+h1,
+h2 {
+  letter-spacing: -0.044em;
+}
+.pitch h1 {
+  letter-spacing: -0.052em;
+  line-height: 1.06;
+  font-size: clamp(3rem, 5.75vw, 5.35rem);
+}
+.pitch p {
+  max-width: 26em;
+  margin-top: 20px;
+}
+.pitch .kicker {
+  margin-bottom: 18px;
+}
+.pitch small {
+  line-height: 1.65;
+}
+nav a[aria-current] {
+  color: var(--green);
+}
+nav a,
+.cartlink {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+nav {
+  gap: clamp(15px, 2.3vw, 34px);
+}
+:where(input, select, textarea, button) {
+  font: inherit;
+}
+:where(input, select, textarea) {
+  font-size: 1rem;
+}
+:where(.section, .split, .panel, .line, .cards) > * {
+  min-width: 0;
+}
+.sectionHead p,
+.article p {
+  max-width: 68ch;
+  text-wrap: pretty;
+}
+.sectionHead h2 {
+  max-width: 24ch;
+}
+.panel :is(b, strong),
+output {
+  font-variant-numeric: tabular-nums;
+}
+:target {
+  scroll-margin-top: 100px;
+}
+@media (max-width: 800px) {
+  nav.open {
+    max-height: calc(100dvh - 68px);
+    overflow: auto;
+  }
+  nav a {
+    border-bottom: 1px solid #ffffff0e;
+  }
+  #menu {
+    width: 44px;
+  }
+  .pitch h1 {
+    font-size: clamp(2.25rem, 11vw, 4rem);
+  }
+  .pitch p {
+    margin-top: 14px;
+  }
+  .pitch .kicker {
+    margin-bottom: 12px;
+  }
+  .pitch small {
+    font-size: 0.82rem;
+  }
+  .section {
+    padding-block: 46px;
+  }
+  .sectionHead h2 {
+    font-size: clamp(1.9rem, 7.8vw, 2.6rem);
+  }
+  .sectionHead .kicker {
+    margin-bottom: 12px;
+  }
+  input:not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+.planGrid,
+.pickQty,
+.flow,
+.planCard,
+.bundleRows > div {
+  display: grid;
+  gap: 20px;
+}
+.planGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pickQty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.pickQty label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.pickQty input {
+  width: 90px;
+}
+.pickQty button {
+  min-width: 50px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #49504d;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.pickQty [aria-pressed="true"] {
+  background: var(--green);
+  color: #091a11;
+  border-color: transparent;
+}
+.planCard {
+  padding: clamp(22px, 3vw, 42px);
+  gap: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.planCard:first-child {
+  background: linear-gradient(135deg, #12291f, #101614 75%);
+  border-color: #2b6249;
+}
+.planCard h3 {
+  font-size: 1.8rem;
+}
+.planCard strong {
+  font-size: clamp(2.2rem, 4vw, 3.5rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.planCard small,
+.planCard .btn,
+.comparePlans .note {
+  margin-top: 16px;
+}
+.planCard .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.planCard [data-unit],
+.planCard [data-saving] {
+  font-variant-numeric: tabular-nums;
+}
+.planCard strong + .line {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 20px;
+}
+.bundleRows > div {
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  gap: 8px;
+}
+.bundleRows a {
+  font-weight: 720;
+}
+.bundleRows small {
+  display: block;
+  font-weight: 500;
+}
+.bundleRows > div:last-child a {
+  grid-column: span 2;
+}
+.flow {
+  align-content: start;
+  justify-items: start;
+}
+.product .add:has(.planSelect) {
+  flex-wrap: wrap;
+}
+.product .add label.planSelect {
+  flex: 0 0 100%;
+  max-width: none;
+}
+#cartPlan {
+  width: auto;
+  padding: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  display: block;
+}
+@media (max-width: 760px) {
+  .planGrid {
+    grid-template-columns: 1fr;
+  }
+  .pickQty {
+    gap: 6px;
+  }
+  .pickQty label {
+    margin: 6px 0 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pickQty button {
+    min-width: 44px;
+    padding: 0 9px;
+    flex: 1;
+  }
+  .pickQty > b {
+    width: 100%;
+  }
+  .bundleRows {
+    font-size: 0.92rem;
+  }
+}
+.heroPrice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.heroPrice strong {
+  font-size: 1.6rem;
+  letter-spacing: -0.04em;
+}
+.heroPrice span {
+  color: #bdceca;
+  font-size: 0.93rem;
+}
+.pitch .actions {
+  margin: 22px 0 14px;
+}
+.pitch small {
+  max-width: 35em;
+}
+.pitch .plain svg {
+  color: var(--green);
+  display: block;
+  width: 19px;
+}
+.feature {
+  align-items: center;
+}
+.feature .sectionHead {
+  margin-bottom: 20px;
+}
+.venues .kicker {
+  margin-bottom: 10px;
+}
+@media (max-width: 800px) {
+  .heroPrice {
+    justify-content: center;
+    gap: 3px 10px;
+    margin-top: 12px;
+  }
+  .heroPrice strong {
+    font-size: 1.2rem;
+  }
+  .heroPrice span {
+    font-size: 0.83rem;
+  }
+  .pitch small {
+    margin: auto;
+  }
+  .pitch .actions {
+    gap: 14px;
+    margin: 14px 0 10px;
+  }
+}
+@media (max-width: 380px) {
+  .pitch .plain svg {
+    display: none;
+  }
+  .pitch .actions {
+    gap: 10px;
+  }
+}
+.scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.scenarios button {
+  flex: 1;
+  border-radius: 9px;
+  background: #202725;
+  min-height: 46px;
+  padding: 9px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.scenarios [aria-pressed="true"] {
+  background: var(--green);
+  color: #091710;
+}
+#comparison {
+  margin: 0 0 22px;
+  gap: 10px;
+  border-top: 1px solid #375142;
+  padding-top: 18px;
+}
+#comparison p,
+#comparison small {
+  font-size: 0.89rem;
+}
+#estimate .planSelect {
+  margin-top: 14px;
+}
+.hero .pitch small {
+  text-wrap: balance;
+}
+@media (max-width: 590px) {
+  .scenarios button {
+    flex: 1 1 auto;
+  }
+  .numbers .line {
+    flex-wrap: wrap;
+  }
+}
+.specTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.specTable :is(th, td) {
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.specTable small {
+  display: block;
+}
+.specList {
+  margin: 24px 0;
+}
+.specList div {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.specList dt {
+  font-weight: 700;
+}
+.specList dd {
+  margin: 0;
+  color: var(--soft);
+}
+@media (max-width: 590px) {
+  .specTable :is(th, td) {
+    padding: 12px 4px;
+    font-size: 0.86rem;
+  }
+  .specTable small {
+    font-size: 0.76rem;
+  }
+  .specList div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+.filmCompare {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.film:has(.filmCompare:not([hidden])) .filmTime {
+  display: none;
+}
+@media (max-width: 590px) {
+  .filmCompare {
+    bottom: 8px;
+    right: 10px;
+    font-size: 0.85rem;
+    padding: 8px 11px;
+    min-height: 38px;
+  }
+}
+@media (max-width: 365px) {
+  .filmCompare {
+    bottom: 4px;
+    right: 6px;
+    padding: 6px 9px;
+    font-size: 0.79rem;
+    min-height: 34px;
+  }
+  .film:has(.filmCompare:not([hidden])) .playFilm {
+    bottom: 4px;
+    left: 6px;
+    min-height: 34px;
+    padding: 6px 9px;
+  }
+}

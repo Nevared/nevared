@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { extname } from "node:path";
 const mime = {
+  ".pdf": "application/pdf",
   ".html": "text/html",
   ".css": "text/css",
   ".js": "text/javascript",

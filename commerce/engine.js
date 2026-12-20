@@ -9,7 +9,7 @@ import {
 } from "./payments.js";
 import { delivery } from "./delivery.js";
 import { validDate, lane } from "./shipping.js";
-import { policies, extras } from "../store/catalog.js";
+import { policies, extras, equipment } from "../store/catalog.js";
 import config from "./pricing.cjs";
 export class Input extends Error {
   constructor(message, status = 400) {
@@ -39,7 +39,9 @@ const integer = (v, max = 99999999) => {
 };
 const date = () => new Date().toISOString().slice(0, 10);
 const amounts = (c) => "$" + (c / 100).toFixed(2);
-const byId = Object.fromEntries(config.stations.map((s) => [s.slots, s]));
+const byId = Object.fromEntries(
+  config.stations.filter((s) => s.listed !== false).map((s) => [s.slots, s]),
+);
 const initial = {
   mode: "closed",
   batches: {
@@ -101,12 +103,28 @@ export async function engine(env, origin, provider = gateway(env)) {
   ];
   function notification(o, label, key) {
     let body = "Hello " + o.name + ",\n\n" + label + " for " + o.id + ".\n";
+    if (o.kind === "order" && !o.street && o.status === "received")
+      body +=
+        "For exact shipping, add your delivery address in order tracking.\n";
+    if (o.kind === "upgrade")
+      body +=
+        "Standard upgrade request · $" +
+        config.upgrade +
+        " per station. No change until confirmed.\n";
     if (o.lines.length)
       body +=
-        o.lines.map((l) => l.qty + " × " + l.name).join(", ") +
+        o.lines
+          .map(
+            (l) =>
+              l.qty +
+              " × " +
+              l.name +
+              (l.price ? " · " + amounts(l.price * l.qty) : " · Custom quote"),
+          )
+          .join(", ") +
         "\nTarget batch " +
         o.batch +
-        "\n";
+        "\nPayment processing is separate from rental commission.\n";
     if (o.total != null)
       body +=
         "Total " +
@@ -192,6 +210,22 @@ export async function engine(env, origin, provider = gateway(env)) {
     if (result.hits === 1)
       await sql("DELETE FROM limits WHERE expires<?", bucket).run();
   }
+  function deliveryAddress(o, data) {
+    for (const k of ["street", "city", "zip", "country", "state"])
+      o[k] = txt(data[k]);
+    o.state = o.state.toUpperCase();
+    o.country = o.country.toUpperCase();
+    check(
+      /^[A-Z]{2}$/.test(o.country) &&
+        o.zip.length <= 15 &&
+        o.state.length <= 60,
+    );
+    if (o.country === "US")
+      check(
+        /^\d{5}(-\d{4})?$/.test(o.zip) && /^[A-Z]{2}$/.test(o.state),
+        "Enter a US ZIP and two-letter state code.",
+      );
+  }
   async function request(data) {
     // Retries reuse a browser-generated 192-bit nonce. Only a verifier and
     // request digest are persisted in the record, never the raw nonce.
@@ -239,7 +273,24 @@ export async function engine(env, origin, provider = gateway(env)) {
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email) &&
         !/[\n@]|https?:|www\./i.test(o.name),
     );
-    check(["contact", "bulk", "support", "order"].includes(o.kind));
+    check(
+      [
+        "contact",
+        "bulk",
+        "support",
+        "upgrade",
+        "financing",
+        "for-venues",
+        "order",
+      ].includes(o.kind),
+    );
+    if (o.kind === "for-venues")
+      o.message =
+        txt(data.venueType, 40) +
+        " · " +
+        txt(data.place) +
+        " — " +
+        txt(data.message, 1200);
     if (o.kind === "order") {
       check(
         data.agree === true &&
@@ -249,20 +300,15 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       o.batch = data.batch;
       o.terms = policies;
-      for (const k of ["street", "city", "zip", "country", "state"])
-        o[k] = txt(data[k]);
-      o.state = o.state.toUpperCase();
-      o.country = o.country.toUpperCase();
-      check(
-        /^[A-Z]{2}$/.test(o.country) &&
-          o.zip.length <= 15 &&
-          o.state.length <= 60,
-      );
-      if (o.country === "US")
+      if (data.shortQuote === true) {
+        o.zip = txt(data.zip, 15);
         check(
-          /^\d{5}(-\d{4})?$/.test(o.zip) && /^[A-Z]{2}$/.test(o.state),
-          "Enter a US ZIP and two-letter state code.",
+          /^(?:[0-9]{5}(?:-[0-9]{4})?|(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9 -]{3,15})$/.test(
+            o.zip,
+          ),
+          "Enter a ZIP or postal code.",
         );
+      } else deliveryAddress(o, data);
       check(
         data.cart && typeof data.cart === "object" && !Array.isArray(data.cart),
       );
@@ -272,11 +318,37 @@ export async function engine(env, origin, provider = gateway(env)) {
             (Object.hasOwn(byId, sku) || Object.hasOwn(extras, sku)),
         );
         const item = byId[sku];
+        if (sku === "8")
+          check(
+            typeof data.plan === "string" &&
+              Object.hasOwn(config.plans, data.plan),
+            "Choose Starter or Standard.",
+          );
+        const selection = equipment(config, sku, qty, data.plan);
+        const plan =
+          sku === "8"
+            ? {
+                plan: data.plan,
+                commission: selection.commission,
+                custom: selection.total === null,
+              }
+            : {};
         o.lines.push({
+          ...plan,
           sku,
           qty,
-          name: item ? "NevaRed " + sku : extras[sku],
-          price: item ? item.preorder * 100 : null,
+          name: item
+            ? "NevaRed " +
+              sku +
+              (selection.name
+                ? " · " +
+                  selection.name +
+                  " · " +
+                  selection.commission +
+                  "% rental commission"
+                : " · " + selection.commission + "% rental commission")
+            : extras[sku],
+          price: selection?.unit ? selection.unit * 100 : null,
         });
       }
       check(o.lines.length);
@@ -348,6 +420,8 @@ export async function engine(env, origin, provider = gateway(env)) {
       respondBy,
       tracking,
       version,
+      needsAddress: o.kind === "order" && !o.street && o.status === "received",
+      zip: o.zip,
       quoteTerms: o.quoteTerms,
       accepted: o.accepted,
       originalEnd: o.agreement?.end,
@@ -434,6 +508,10 @@ export async function engine(env, origin, provider = gateway(env)) {
           o.kind === "order" &&
           f.reviewed === true,
       );
+      check(
+        o.street && o.city && o.country && o.state,
+        "The customer must add a delivery address through tracking first.",
+      );
       const b = c.batches[o.batch];
       check(
         b.enabled && b.cutoff > date(),
@@ -454,7 +532,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       o.reply = "";
       o.quotedAt = Date.now();
       for (const l of o.lines)
-        if (!byId[l.sku])
+        if (!byId[l.sku] || l.custom)
           l.price = c.accessories[l.sku] || integer(f.custom?.[l.sku] || 0);
       check(
         o.lines.every((l) => l.price > 0),
@@ -701,6 +779,24 @@ export async function engine(env, origin, provider = gateway(env)) {
   }
   async function customer(f) {
     const o = await access(f.key);
+    if (f.action === "address") {
+      check(
+        o.kind === "order" &&
+          o.status === "received" &&
+          !o.street &&
+          f.version === o.version,
+        "Refresh this request before adding delivery details.",
+        409,
+      );
+      deliveryAddress(o, f);
+      const rates = o.lines.map((l) =>
+        lane({ ...o, slots: +l.sku }, config.shipping),
+      );
+      if (rates.every((n) => n !== null))
+        o.suggested = rates.reduce((n, r, i) => n + r * o.lines[i].qty, 0);
+      await save(o, "Delivery address received");
+      return status(f.key);
+    }
     if (f.action === "resume") {
       check(
         o.status === "pending" && f.version === o.version,
