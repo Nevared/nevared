@@ -54,7 +54,41 @@ export const extras = {
   reader: "Payment hardware",
   custom: "Custom configuration",
 };
-export const policies = "2026-12-20-made-to-order";
+export const policies = "2026-12-20-direct";
+export const groundStates =
+  "AL AR AZ CA CO CT DC DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(
+    " ",
+  );
+export function bundle(config, cart, plan) {
+  if (
+    !config.shipping?.freeApproved ||
+    !cart ||
+    Object.keys(cart).length !== 1 ||
+    !Object.hasOwn(cart, "8") ||
+    !Object.hasOwn(config.plans, plan)
+  )
+    return null;
+  const item = equipment(config, 8, cart[8], plan);
+  return item?.total ? item : null;
+}
+export function deliveryRoute(config, { country, state, street, city, zip }) {
+  if (
+    country !== "US" ||
+    !groundStates.includes(state) ||
+    !street?.trim() ||
+    !city?.trim() ||
+    /\b(?:p\.?\s*o\.?\s*box|post office box|apo|fpo|dpo)\b/i.test(
+      street + " " + city,
+    ) ||
+    !/^\d{5}(-\d{4})?$/.test(zip)
+  )
+    return "quote";
+  if (/^(00[6789]|09|340|96[2-9]|99[5-9]|000)/.test(zip)) return "quote";
+  // A Florida ZIP with a different state must never skip review.
+  if ((state === "FL") !== /^3[234]/.test(zip)) return "mismatch";
+  return config.shipping.manualTaxStates?.includes(state) ? "tax" : "card";
+}
+
 export const contact = {
   email: "cristian@nevared.com",
   phone: "+1 (786) 493-4396",

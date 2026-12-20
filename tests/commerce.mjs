@@ -88,7 +88,13 @@ async function fixture(cap = 1) {
       id,
       version: 1,
       action: "quote",
-      shipping: 2000,
+      shipping:
+        data.batch === "made-to-order" &&
+        data.cart[8] &&
+        Object.keys(data.cart).length === 1 &&
+        prices.plans[data.plan].totals[data.cart[8]]
+          ? 0
+          : 2000,
       tax: 1000,
       reviewed: true,
       reply: "Reviewed test kit",
@@ -947,7 +953,7 @@ test("Made-to-order shipping follows payment, including month-end, cancellation,
   await setup({ action: "madeToOrder", enabled: true });
   const old = await quote(buyer);
   assert.equal(old.end, undefined);
-  assert.equal(old.total, 952000);
+  assert.equal(old.total, 950000);
   assert.equal(old.pay, true);
   await setup({ action: "madeToOrder", enabled: false });
   await setup({ action: "madeToOrder", enabled: true });
@@ -1197,4 +1203,162 @@ test("Unlisted products stay unavailable even if the host retains old assets", a
     "/downloads/nevared-8.pdf",
   ])
     assert.equal((await get(path)).status, 200, path);
+});
+
+const directOrder = {
+  ...order,
+  batch: "made-to-order",
+  state: "GA",
+  zip: "30303",
+  city: "Atlanta",
+  street: "101 Example Street",
+  purchase: "card",
+  subtotal: 84900,
+  nonce: "a".repeat(48),
+};
+test("Every listed bundle goes directly to one payment at the server price with zero shipping", async () => {
+  const { a, setup, calls, sessions, signed } = await fixture();
+  await setup({ action: "madeToOrder", enabled: true });
+  let n = 0;
+  for (const [plan, p] of Object.entries(prices.plans))
+    for (const [qty, total] of Object.entries(p.totals)) {
+      const request = {
+        ...directOrder,
+        plan,
+        cart: { 8: Number(qty) },
+        subtotal: total * 100,
+        nonce: (++n).toString().padStart(48, "0"),
+        shipping: 99,
+        tax: 99,
+        total: 1,
+      };
+      const x = await a.request(request);
+      assert.deepEqual(await a.request(request), x);
+      const o = await a.status(x.key);
+      assert(o.direct && o.pay && o.freeGround);
+      assert.deepEqual([o.shipping, o.tax, o.total], [0, 0, total * 100]);
+      await assert.rejects(a.checkout(x.key, o.version, false));
+      await assert.rejects(
+        a.admin({
+          id: o.id,
+          version: o.version,
+          action: "quote",
+          reviewed: true,
+          shipping: 0,
+          tax: 1,
+          reply: "changed",
+        }),
+      );
+      await a.checkout(x.key, o.version, true);
+      await assert.rejects(a.checkout(x.key, o.version, true));
+      const s = sessions["cs_test_" + o.id];
+      assert.equal(s.amount_total, total * 100);
+      Object.assign(s, {
+        payment_status: "paid",
+        status: "complete",
+        payment_intent: "pi_direct" + n,
+      });
+      await signed(s, "evt_direct" + n);
+      assert.equal((await a.status(x.key)).status, "paid");
+    }
+  assert.equal(calls.create, 8);
+});
+test("Florida requires reviewed tax and zero shipping before checkout", async () => {
+  const { a, setup, calls } = await fixture();
+  await setup({ action: "madeToOrder", enabled: true });
+  const req = {
+    ...directOrder,
+    ...order,
+    batch: "made-to-order",
+    purchase: "tax",
+  };
+  await assert.rejects(a.request({ ...req, purchase: "card" }));
+  const x = await a.request(req),
+    o = await a.status(x.key);
+  assert(o.taxReview && !o.pay && o.freeGround && !o.needsAddress);
+  await assert.rejects(a.checkout(x.key, o.version, true));
+  const accept = {
+    action: "quote",
+    id: x.id,
+    version: o.version,
+    shipping: 0,
+    tax: 5943,
+    reply: "Test kit",
+    reviewed: true,
+  };
+  await assert.rejects(a.admin({ ...accept, tax: 0 }), /sales tax/);
+  await assert.rejects(a.admin({ ...accept, shipping: 50 }), /free/);
+  await a.admin(accept);
+  const approved = await a.status(x.key);
+  assert(approved.pay);
+  assert.deepEqual(
+    [approved.shipping, approved.tax, approved.total],
+    [0, 5943, 90843],
+  );
+  await a.checkout(x.key, approved.version, true);
+  assert.equal(calls.create, 1);
+});
+test("Direct checkout rejects ineligible carts, blocked addresses, stale totals and a paused store", async () => {
+  const { a, setup, calls } = await fixture();
+  await setup({ action: "madeToOrder", enabled: true });
+  for (const fields of [
+    { cart: { 8: 2 } },
+    { cart: { 12: 1 } },
+    { cart: { 8: 1, bank: 1 } },
+    { plan: "standard" },
+    { subtotal: 1 },
+    { agree: false },
+    { nonce: undefined },
+    { shortQuote: true },
+    { street: "PO Box 8" },
+    { state: "AK", zip: "99501" },
+    { country: "CA" },
+    { state: "GA", zip: "33440" },
+    { state: "FL" },
+    { batch: order.batch },
+    { terms: "old" },
+  ]) {
+    await assert.rejects(
+      a.request({ ...directOrder, ...fields }),
+      undefined,
+      JSON.stringify(fields),
+    );
+  }
+  await setup({ action: "pause" });
+  await assert.rejects(a.request(directOrder), /paused/);
+  assert.equal(calls.create, 0);
+  assert.equal((await a.list()).orders.length, 0);
+});
+
+test("Stripe receives only the server total, reviewed tax and delivery address with no automatic tax fee", async () => {
+  const calls = [];
+  const g = gateway({ STRIPE_KEY: "sk_test_example" }, async (_, req) => {
+    calls.push(req.body);
+    return Response.json({ id: "cs_test_order" });
+  });
+  for (const tax of [0, 5943]) {
+    await g.create({
+      ...directOrder,
+      origin: home,
+      id: "NR-TEST",
+      expires: 42000,
+      shipping: 0,
+      freeGround: true,
+      tax,
+      total: 84900 + tax,
+      lines: [{ name: "NevaRed 8", price: 84900, qty: 1 }],
+    });
+    const fields = calls.at(-1);
+    assert.equal(
+      fields.get("payment_intent_data[shipping][address][postal_code]"),
+      "30303",
+    );
+    assert.equal(fields.get("line_items[0][price_data][unit_amount]"), "84900");
+    assert.equal(
+      fields.get("line_items[1][price_data][unit_amount]"),
+      tax ? String(tax) : null,
+    );
+    assert.equal(fields.has("line_items[2][quantity]"), false);
+    assert.equal(fields.has("automatic_tax[enabled]"), false);
+  }
 });

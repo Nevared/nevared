@@ -125,7 +125,7 @@ function page(path, title, desc, body, product) {
             url: "https://nevared.com/pricing/?qty=" + qty,
             description:
               plan.commission +
-              "% of gross rental revenue. Processing is separate. Quote request only.",
+              "% of gross rental revenue. Processing is separate. Free standard shipping on eligible NevaRed 8 orders.",
             eligibleQuantity: {
               "@type": "QuantitativeValue",
               value: Number(qty),
@@ -207,10 +207,10 @@ const comparison = `<div class="comparePlans" id="plans">
 <small data-count>Total for 1 station</small><strong data-price>${money(p.totals[1])}</strong>
 <div class="line"><span>Per station</span><b data-unit>${money(p.totals[1])}</b></div>
 <div class="line"><span>Bundle savings</span><b data-saving>$0</b></div>
-${btn("/quote/?plan=" + id + "&qty=1", "Get a " + p.name + " quote", id === "standard")}</article>`,
+${btn("/quote/?plan=" + id + "&qty=1", "Buy Now", id === "standard")}</article>`,
   )
   .join("")}</div>
-<p class="note">USD before shipping and tax. Savings compare the bundle with individual purchases on the same plan. Commission applies to gross rental revenue. Payment processing is separate. <a href="/agreement/">Service terms</a></p></div>`;
+<p class="note">Free standard shipping on 1, 3, 5 or 10 NevaRed 8 stations in the contiguous US. Florida sales tax is confirmed before payment. Savings compare the bundle with individual purchases on the same plan. Commission applies to gross rental revenue. Payment processing is separate. <a href="/agreement/">Service terms</a></p></div>`;
 const bundles = `<div class="bundleRows"><div><b>Stations</b><b>Starter</b><b>Standard</b></div>${quantities
   .map(
     (n) =>
@@ -272,7 +272,7 @@ const questions = [
   ],
   [
     "Do I need to pay to request a quote?",
-    'No. Use your ZIP code to <a href="/quote/">request a free quote</a>. Save your tracking key to add the full address for exact shipping. Financing is not available yet.',
+    'No. Use your ZIP code to <a href="/quote/?qty=20">request a custom quote</a>. Eligible NevaRed 8 orders can go straight to checkout. Florida orders get a tax review first. Financing is not available yet.',
   ],
   [
     "What do I own?",
@@ -280,7 +280,7 @@ const questions = [
   ],
   [
     "When will my station ship?",
-    `${shippingNotice} We prepare NevaRed 8 orders on demand. We’ll confirm the dispatch window, shipping cost and exact kit before payment. A quote request does not reserve stock.`,
+    `${shippingNotice} We prepare NevaRed 8 orders on demand. Eligible NevaRed 8 bundles ship free by standard ground in the contiguous US. A quote request does not reserve stock.`,
   ],
   [
     "Can I set my own rental prices?",
@@ -306,7 +306,7 @@ const questions = [
 ];
 const operator = `<div class="split operator"><div><div class="kicker">NevaRed Operator · Interactive preview</div><h2>Set the rate for each venue.</h2><p>Try a price change and see what a guest would pay. This example uses simulated rentals.</p><div id="sample-rate">${field("halfHour", "Rate per 30 minutes ($)", 3, 0, 50, 0.25, true)}</div>${btn("/demo/", "Explore NevaRed Operator", true)}</div><div class="terminal"><div class="line">${logo}<small>DEMO</small></div><p>Harbor Café · 8 slots</p><strong id="sample-display">$3.00 / 30 min</strong><div class="line"><span>One-hour rental</span><b id="sample-total">$6.00</b></div><div class="batteryRow"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>6 batteries available · Simulated</small></div></div>`;
 const closing = block(
-  `<div class="cta"><div><div class="kicker">Find your fit</div><h2>Ready for your first station?</h2></div>${btn("/quote/", "Request a free quote")}</div>`,
+  `<div class="cta"><div><div class="kicker">Find your fit</div><h2>Ready for your first station?</h2></div>${btn("/pricing/", "Choose your plan")}</div>`,
 );
 const support =
   'Written terms depend on the confirmed kit. Ask about parts, freight, battery and reader coverage before purchase. <a href="/warranty/">See warranty information</a>.';
@@ -420,7 +420,7 @@ page(
 const quantity = (id, text) =>
   `<form class="add" data-id="${id}">${id === 8 ? planSelect() : ""}<label>Quantity<input type="number" min="1" max="999" required value="1" name="qty"></label><button class="btn">${text} ${arrow}</button></form>`;
 const shipping =
-  "We review delivery eligibility by kit and address. Compact units may qualify for standard ground in the contiguous US. Freight, battery shipments and other destinations require individual review.";
+  "Standard ground shipping is free on eligible NevaRed 8 orders in the contiguous US. Larger stations, separate batteries and other destinations require a freight quote.";
 export const sheets = {};
 for (let { slots: s, preorder } of stations) {
   const [category, copy, size, power, pack] = details[s],
@@ -465,7 +465,7 @@ for (let { slots: s, preorder } of stations) {
     name + " · " + s + "-slot power bank station",
     copy,
     block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p class="productIntro">${copy}</p><div class="price">${s === 8 ? "<span id=selectedCost>" + money(preorder) + "</span>" : money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
-${s === 8 ? '<a href="/pricing/">Compare plans and bundles →</a>' : ""}${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? "Made to order. Allow up to 2 months from payment for us to ship, plus carrier transit time." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
+${s === 8 ? '<a href="/pricing/">Compare plans and bundles →</a>' : ""}${quantity(s, main ? "Add to cart" : "Request a quote")}${s === 8 ? '<a class="btn" id="productBuy" href="/quote/?plan=starter&qty=1">Buy Now</a>' : ""}<p class="note">${main ? "Free standard shipping on eligible bundles in the contiguous US." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
 </div></div>`) +
       block(`<div class="split"><div>${topic("Reference configuration", "What’s included")}<p>One ${name} station. ${pack || "The number and capacity of included packs require written confirmation."}</p><dl class="specList">${specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="actions">${btn("/downloads/nevared-" + s + ".pdf", "Specification sheet (PDF)", true)}<a href="/stations/${s}/nevared-${s}.txt" download>Text version ↓</a></div></div>
 <div class="flow"><h3>Options and replacements</h3><p>Confirm the adapter, US plug, reader and stand on your quote. <a href="/accessories/">Replacement packs</a> are quoted separately by dock and cable revision. Confirm availability before ordering.</p>
@@ -562,7 +562,7 @@ const guest =
   input("email", "Email", "email", 190, 'autocomplete="email"');
 const form = (id, fields, cta) =>
   `<form class="panel stack" method="post" id="${id}">${fields}<button class="btn" disabled>${cta} ${arrow}</button><div role="status"></div></form>`;
-const terms = `<label class="consent"><input type="checkbox" required name="agree"> <span>I’ve read the <a href="/terms/">terms and conditions</a>, <a href="/preorders/">preorder agreement</a>, <a href="/refunds/">cancellation policy</a>, <a href="/privacy/">privacy notice</a> and <a href="/agreement/">software fees</a>. This request is free.</span></label>`;
+const terms = `<label class="consent"><input type="checkbox" required name="agree"> <span>I’ve read the <a href="/terms/">terms and conditions</a>, <a href="/preorders/">preorder agreement</a>, <a href="/refunds/">cancellation policy</a>, <a href="/privacy/">privacy notice</a> and <a href="/agreement/">software fees</a>. <span data-action-copy>This request is free.</span></span></label>`;
 page(
   "entrepreneurs",
   "For entrepreneurs · Starting a rental business",
@@ -624,10 +624,10 @@ const batchField = `<label>Shipping schedule<select name="batch"><option value="
 const notes = `<label>Message (optional)<textarea maxlength="1500" name="message"></textarea></label>`;
 page(
   "quote",
-  "Request a free station quote",
-  "Select a NevaRed station, plan and quantity for a free equipment quote. No payment or full address needed.",
-  block(`<div class="split"><div>${head("Equipment · Free quote", "Request a quote.", "No payment or reservation. Start with your ZIP code and add a delivery address later for exact shipping and tax.")}<div class="flow"><h3 id="quoteEstimate" aria-live="polite"></h3><p id="quoteFee">${fee}</p><small>${shippingNotice}</small></div></div>
-${form("order", guest + zip + `<label>Station model<select name="model">${choices()}</select></label>` + planSelect() + field("qty", "Quantity", 1, 1, 999) + notes + `<div hidden>${batchField}</div>` + terms, "Request my free quote")}</div>`),
+  "Order your station",
+  "Buy a NevaRed 8 with free standard shipping in the contiguous US or request a custom equipment quote.",
+  block(`<div class="split buyLayout"><div>${head("Equipment · Free quote", "Request a quote.", "No payment or reservation. Start with your ZIP code and add a delivery address later for exact shipping and tax.")}<img class="checkoutPhoto" src="/studio/8-hero-480.webp" alt="NevaRed 8 charging station"><div class="flow"><h3 id="quoteEstimate" aria-live="polite"></h3><p id="quoteFee">${fee}</p><small>${shippingNotice}</small></div></div>
+${form("order", `<div class="orderPick"><label>Station model<select name="model">${choices()}</select></label>` + planSelect() + field("qty", "Quantity", 1, 1, 999) + "</div>" + guest + zip + notes + `<div hidden>${batchField}</div>` + terms, "Request my free quote")}</div>`),
 );
 const cart = `<div id="cart"></div><div id="cartActions" class="actions">${btn("/checkout/", "Request a free quote")}${btn("/stations/", "Keep shopping", true)}<button class="plain" id="share">Copy cart link</button></div>`;
 page(
@@ -649,7 +649,7 @@ page(
 page(
   "checkout",
   "Guest checkout",
-  "Submit your equipment selection for availability, address, shipping and tax review.",
+  "Check your shipping address and order total, then pay by card or request a quote.",
   block(
     head(
       "Your selection",
@@ -657,7 +657,7 @@ page(
       "No payment or reservation. Add the full address later for exact shipping. " +
         shippingNotice,
     ) +
-      `<div class="split"><div><div id="cart"></div><p>${fee}</p><div id="mode"></div></div>${form("order", guest + zip + notes + `<div data-dispatch hidden>${batchField}</div>` + terms, "Request a quote")}</div>`,
+      `<div class="split buyLayout"><div><div id="cart"></div><p id="cartFee">${fee}</p><div id="mode"></div></div>${form("order", guest + zip + notes + `<div data-dispatch hidden>${batchField}</div>` + terms, "Request a quote")}</div>`,
   ),
 );
 for (const [route, h, desc] of [
@@ -815,7 +815,7 @@ for (const [group, routes] of Object.entries(groups)) {
         `<a class="crumb" href="/policies/">← All policies and agreements</a>
         <div class="policyLayout">
           <article class="article">
-            ${head(["preorders","privacy"].includes(route) ? "NevaRed · Updated December 20, 2026" : "NevaRed · Updated December 19, 2026", title, summary)}
+            ${head(["preorders", "privacy"].includes(route) ? "NevaRed · Updated December 20, 2026" : "NevaRed · Updated December 19, 2026", title, summary)}
             ${sections.map(([heading, detail]) => `<h2>${heading}</h2><p>${detail}</p>`).join("")}
             <h2>Contact NevaRed</h2><div class="direct">${direct}</div><p><a href="/quote/">Free equipment quote</a> · <a href="/upgrade/">Upgrade a station</a></p>
           </article>

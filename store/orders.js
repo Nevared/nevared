@@ -1,5 +1,12 @@
 import prices from "./prices.js";
-import { policies, equipment, showStationRate } from "./catalog.js";
+import {
+  policies,
+  equipment,
+  showStationRate,
+  bundle,
+  groundStates,
+  deliveryRoute,
+} from "./catalog.js";
 export async function start({
   $,
   all,
@@ -56,9 +63,12 @@ export async function start({
             ? dollars(r.total) + " hardware estimate"
             : "Custom pricing";
       };
-      form.addEventListener("input", update);
+      form.addEventListener("input", (e) => {
+        if ([model, plan, qty].includes(e.target)) update();
+      });
       update();
     }
+    let purchase = null;
     const info = document.createElement("p");
     info.className = "note";
     form.prepend(info);
@@ -91,15 +101,126 @@ export async function start({
         );
         const dispatch = list.closest("[data-dispatch]");
         if (dispatch) dispatch.hidden = list.options.length <= 1;
-        if ($("#mode"))
-          $("#mode").innerHTML =
-            '<p class="note">' +
-            (c.mode === "test"
-              ? "Simulated checkout only. No money will be collected."
-              : c.mode === "open"
-                ? "Pay by card after approval."
-                : "Quote requests only. No payment is due.") +
-            "</p>";
+        const summary = $("main .intro"),
+          title = summary.querySelector("h1"),
+          eyebrow = summary.querySelector(".kicker"),
+          copy = summary.querySelector("p"),
+          initial = [
+            title.textContent,
+            eyebrow.textContent,
+            copy.innerHTML,
+            button.textContent,
+          ],
+          consent = form.querySelector("[data-action-copy]"),
+          postal = form.elements.zip.closest("label"),
+          note = form.elements.message.closest("label");
+        const fields = document.createElement("div");
+        fields.className = "deliveryFields";
+        const detail = document.createElement("div");
+        detail.className = "orderBreakdown";
+        detail.setAttribute("aria-live", "polite");
+        form.querySelector(".consent").before(detail);
+        const eligibleMode =
+          ["open", "test"].includes(c.mode) &&
+          list.options[0]?.value === "made-to-order";
+        let checkout = false;
+        const routeOrder = (reset = false) => {
+          const selection = direct
+            ? { [form.elements.model.value]: form.elements.qty.valueAsNumber }
+            : cart;
+          const plan = direct ? form.elements.plan.value : getPlan();
+          const item =
+            eligibleMode &&
+            list.value === "made-to-order" &&
+            bundle(prices, selection, plan);
+          if (checkout !== !!item || reset) form.elements.agree.checked = false;
+          checkout = !!item;
+          summary.closest(".buyLayout")?.classList.toggle("isBuying", checkout);
+          if (direct)
+            document.title = checkout
+              ? "Checkout · NevaRed 8"
+              : "Request a quote · NevaRed";
+          purchase = null;
+          detail.hidden = !item;
+          note.hidden = !!item;
+          if ($("#mode")) $("#mode").textContent = "";
+          if (!item) {
+            fields.remove();
+            title.textContent = initial[0];
+            eyebrow.textContent = initial[1];
+            copy.innerHTML = initial[2];
+            button.textContent = initial[3];
+            consent.textContent = "This request is free.";
+            if ($("#cartFee")) $("#cartFee").hidden = false;
+            return;
+          }
+          if (!fields.isConnected) {
+            fields.innerHTML = `<label>Delivery state<select name="state" autocomplete="address-level1" required><option value="">Choose state</option>${groundStates.map((s) => '<option value="' + s + '">' + s + "</option>").join("")}<option value="other">Other destination · Request a quote</option></select></label>
+            <label>Street address<input name="street" autocomplete="street-address" maxlength="120" required placeholder="Street and unit number"></label>
+            <label>City<input name="city" autocomplete="address-level2" maxlength="120" required></label>`;
+            postal.before(fields);
+          }
+          const state = form.elements.state.value,
+            other = state === "other";
+          for (const k of ["street", "city"]) {
+            form.elements[k].disabled = other;
+            form.elements[k].closest("label").hidden = other;
+          }
+          const review = prices.shipping.manualTaxStates.includes(state);
+          const amount = dollars(item.total);
+          if (!other)
+            purchase = {
+              purchase: review ? "tax" : "card",
+              country: "US",
+              subtotal: item.total * 100,
+            };
+          title.textContent = other ? "Request a quote." : "Checkout";
+          eyebrow.textContent = "NevaRed 8 · " + item.name;
+          copy.textContent = other
+            ? "We’ll review shipping and taxes for your destination."
+            : "Free standard shipping to street addresses in the contiguous US and DC. Florida orders require a sales tax review.";
+          if (!direct) {
+            $("#cartFee").hidden = true;
+            $("#mode").textContent =
+              "Ships within 2 months of payment, plus transit. " +
+              item.name +
+              " · " +
+              item.commission +
+              "% of gross rental revenue. Payment processing is separate.";
+          }
+          if (direct)
+            $("#quoteEstimate").textContent = amount + " hardware subtotal";
+          detail.innerHTML = other
+            ? "<p>We’ll confirm freight and tax before you pay.</p>"
+            : `<div class="line"><span>${selection[8]} × NevaRed 8 · ${item.name}</span><b>${amount}</b></div>
+            <div class="line groundLine"><span>Standard shipping</span><b>Free</b></div>
+            <div class="line"><span>Sales tax</span><span>${review ? "Pending review" : state ? "$0.00" : "Select a state"}</span></div>
+            <div class="line orderTotal"><strong>${!state || review ? "Subtotal" : "Total"}</strong><strong>${amount}</strong></div>${review ? "<p>We’ll verify Florida sales tax and email you the total and payment instructions. No charge today.</p>" : ""}`;
+          button.textContent = other
+            ? "Request a quote"
+            : review
+              ? "Submit for tax review"
+              : state
+                ? "Continue to Stripe · " + amount
+                : "Continue to payment";
+          consent.textContent = other
+            ? "This request is free."
+            : review
+              ? "I’ll review the total including sales tax before paying."
+              : "I agree to the preorder terms and the " +
+                item.commission +
+                "% rental commission. I’ll confirm payment on Stripe.";
+        };
+        form.addEventListener("input", (e) => {
+          if (
+            ["model", "plan", "qty", "batch", "state"].includes(e.target.name)
+          )
+            routeOrder(true);
+          else if (["street", "city", "zip"].includes(e.target.name))
+            form.elements.agree.checked = false;
+        });
+        form.addEventListener("cartchange", () => routeOrder(true));
+        routeOrder();
       }
       button.disabled = false;
     } catch (e) {
@@ -114,17 +235,32 @@ export async function start({
         const payload = {
           ...data,
           kind: order ? "order" : location.pathname.split("/")[1],
-          cart: direct ? { [data.model]: +data.qty } : order ? cart : {},
+          cart: direct ? { [data.model]: +data.qty } : order ? { ...cart } : {},
           plan:
             direct && data.model === "8"
               ? data.plan
               : !direct && order && cart[8]
                 ? getPlan()
                 : undefined,
-          shortQuote: order,
+          shortQuote: order && !purchase,
+          ...(purchase || {}),
           agree: data.agree === "on",
           terms: policies,
         };
+        if (purchase) {
+          for (const field of ["street", "city", "zip"])
+            payload[field] = payload[field].trim();
+          const route = deliveryRoute(prices, payload);
+          if (route === "mismatch")
+            throw Error(
+              "Check that your delivery state matches your ZIP code.",
+            );
+          if (route !== purchase.purchase)
+            throw Error(
+              "Use a US street address and ZIP code. For other addresses, choose Other destination to request a quote.",
+            );
+          delete payload.message;
+        }
         // Reuse a nonce only for identical retries, even after a lost response.
         const hex = (bytes) =>
           Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -138,6 +274,39 @@ export async function start({
           hex(crypto.getRandomValues(new Uint8Array(24)));
         sessionStorage.setItem(pending, nonce);
         const res = await api("request", { ...payload, nonce });
+        if (payload.purchase === "card") {
+          sessionStorage.setItem("order-key", res.key);
+          msg.textContent = "Opening secure checkout…";
+          try {
+            const current = await api("customer", {
+              action: "refresh",
+              key: res.key,
+            });
+            if (
+              !current.pay ||
+              !current.direct ||
+              current.total !== payload.subtotal
+            ) {
+              location.assign("/tracking/");
+              return;
+            }
+            await openPayment(
+              api("checkout", {
+                key: res.key,
+                version: current.version,
+                agree: true,
+              }),
+            );
+            if (!direct) {
+              for (const id in cart) delete cart[id];
+              save();
+            }
+            sessionStorage.removeItem(pending);
+          } catch {
+            location.assign("/tracking/");
+          }
+          return;
+        }
         sessionStorage.removeItem(pending);
         if (order) {
           stat("quote_request");
@@ -164,8 +333,8 @@ export async function start({
       sessionStorage.setItem("order-key", key);
       track.hidden = true;
       const labels = {
-        received: "Request received",
-        quoted: "Your quote",
+        received: o.taxReview ? "Sales tax review" : "Request received",
+        quoted: o.direct ? "Your checkout" : "Your quote",
         paid: "Payment confirmed",
         delay: "Dispatch delayed",
         creating: "Preparing payment",
@@ -206,7 +375,8 @@ export async function start({
  ${["paid", "delay", "shipped", "refunding", "refunded", "refund_review"].includes(o.status) ? '<button id="print" class="plain">Print order record</button>' : ""}
  ${o.lines.map((l) => line(l.qty + " × " + l.name, l.price !== null ? money(l.price * l.qty) : "By quote")).join("")}
  ${o.batch === "made-to-order" ? line("Made to order", o.end ? "Ship by " + o.end : "Ships within 2 months of payment, plus transit") : (o.batch ? line("Batch", o.batch) : "") + (o.start ? line("Dispatch", o.start + " to " + o.end) : "")}
- ${o.total != null ? line("Shipping", money(o.shipping)) + line("Tax", money(o.tax)) + line("Total", money(o.total)) : ""}
+ ${o.freeGround && o.total == null ? "<p>Free standard shipping. We’ll email you when your total including sales tax is ready.</p>" : ""}
+ ${o.total != null ? line("Shipping", o.freeGround ? "Free" : money(o.shipping)) + line("Tax", money(o.tax)) + line("Total", money(o.total)) : ""}
  ${o.reply ? `<p>${escape(o.reply)}</p>` : ""}${o.tracking ? line("Shipment tracking", o.tracking) : ""}
  ${o.status === "delay" ? `<p>We propose shipping by ${escape(o.proposed)}. Accept before ${escape(o.respondBy)} UTC or cancel for a full refund. Without your consent, we’ll cancel and issue a refund.</p><button class="btn" id="accept">Accept revised date</button>` : ""}
  ${o.pay ? `<label class="consent"><input type="checkbox" id="agree"><span>I agree to the full payment of ${money(o.total)}, <a href="/shipping/">dispatch window</a>, <a href="/terms/">terms and conditions</a>, <a href="/preorders/">preorder agreement</a>, <a href="/refunds/">refund policy</a> and the <a href="/agreement/">listed plan commission on gross rentals plus separate payment processing</a>.</span></label><button class="btn" id="pay" disabled>${o.staging ? "Simulate checkout" : "Pay with Stripe"} · ${money(o.total)}</button>` : o.status === "quoted" ? "<p>No payment is available for this quote. Contact us to review availability.</p>" : ""}

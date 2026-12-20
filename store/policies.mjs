@@ -36,7 +36,7 @@ export const policies = {
     ],
     [
       "Placing an order",
-      'A quote request is free and reserves no inventory. To place an order when checkout is available, review the final quote, accept the terms and complete payment. Keep your confirmation. The <a href="/preorders/">preorder agreement</a>, <a href="/shipping/">shipping policy</a> and <a href="/refunds/">refund and cancellation policy</a> apply to your purchase.',
+      'A quote request is free and reserves no inventory. To place an order when checkout is available, review your order or approved quote, accept the terms and pay through Stripe. Keep your confirmation. The <a href="/preorders/">preorder agreement</a>, <a href="/shipping/">shipping policy</a> and <a href="/refunds/">refund and cancellation policy</a> apply to your purchase.',
     ],
     [
       "Operating the equipment",
@@ -77,7 +77,7 @@ export const policies = {
     ],
     [
       "Where we ship",
-      "We review the equipment, address and carrier restrictions before quoting. Compact stations may qualify for standard ground service in the contiguous US. Larger units, separate batteries and other destinations require individual review. Your quote lists any freight charge before you pay.",
+      "Standard ground shipping is free for orders of 1, 3, 5 or 10 NevaRed 8 stations on Starter or Standard to eligible street addresses in the contiguous US and DC. Florida orders require sales tax review before payment. Other destinations, PO boxes, military addresses, mixed carts, custom quantities and larger stations require individual review. We confirm any freight charge before payment.",
     ],
     [
       "Preparation and tracking",
@@ -113,7 +113,7 @@ export const policies = {
     "Coverage depends on the exact station and components you order. Review the written warranty for your kit before paying.",
     [
       "Before you order",
-      'Save the written coverage with your quote. A station, battery and reader may have different terms. <a href="/support/">Ask about your configuration</a> before committing.',
+      'Save the written coverage with your order or quote. A station, battery and reader may have different terms. <a href="/support/">Ask about your configuration</a> before committing.',
     ],
     [
       "What to check",
@@ -134,7 +134,7 @@ export const policies = {
     "You may receive no rentals and lose your investment. NevaRed does not promise revenue, profit, payback or resale value.",
     [
       "What the purchase includes",
-      'You buy the equipment in your written quote. You find and negotiate your own <a href="/venues/">venue arrangements</a>. NevaRed does not provide placements, accounts, customers, exclusive territories, a buyback or a guaranteed market for your equipment.',
+      'You buy the equipment in your order or approved quote. You find and negotiate your own <a href="/venues/">venue arrangements</a>. NevaRed does not provide placements, accounts, customers, exclusive territories, a buyback or a guaranteed market for your equipment.',
     ],
     [
       "Reading the calculator",

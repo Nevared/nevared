@@ -89,6 +89,10 @@ fs.writeFileSync(
   "export default " +
     JSON.stringify({
       plans: config.plans,
+      shipping: {
+        freeApproved: config.shipping.freeApproved,
+        manualTaxStates: config.shipping.manualTaxStates,
+      },
       upgrade: config.upgrade,
       stations: stations.map(({ future, ...item }) => item),
       softwarePercent,

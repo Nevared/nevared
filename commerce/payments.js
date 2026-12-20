@@ -1,6 +1,6 @@
 import config from "./pricing.cjs";
 import { matchesStripeKey } from "./providers.js";
-import { policies, equipment } from "../store/catalog.js";
+import { policies, equipment, deliveryRoute } from "../store/catalog.js";
 import { states, preorderDeadline } from "./shipping.js";
 const stations = new Map(config.stations.map((s) => [String(s.slots), s]));
 function matchesStation(line) {
@@ -58,6 +58,13 @@ export function paymentPolicy(env, origin) {
           b.end <= preorderDeadline(new Date()))) &&
       o.batchRevision === b.revision &&
       o.quoteTerms &&
+      (!o.freeGround || (o.shipping === 0 && (!o.taxReview || o.tax > 0))) &&
+      (!o.direct ||
+        (o.freeGround &&
+          rolling &&
+          o.lines.length === 1 &&
+          o.tax === 0 &&
+          deliveryRoute(config, o) === "card")) &&
       o.country === "US" &&
       states.includes(o.state) &&
       o.total >= 50 &&

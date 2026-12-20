@@ -2,10 +2,8 @@ export const validDate = (d) =>
   /^\d{4}-\d\d-\d\d$/.test(d) &&
   !isNaN(Date.parse(d)) &&
   new Date(d).toISOString().startsWith(d);
-export const states =
-  "AL AR AZ CA CO CT DC DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(
-    " ",
-  );
+export { states };
+import { groundStates as states } from "../store/catalog.js";
 export const compact = (n) => [4, 8].includes(n);
 export function lane(o, policy) {
   const { country, state, zip, slots } = o;

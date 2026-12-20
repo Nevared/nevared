@@ -80,19 +80,23 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
  <p>${esc(o.message)}</p>${order && !o.street ? "Awaiting delivery address" : ""}${order ? `<b>${o.batch === "made-to-order" ? "Made to order" : esc(o.batch)} · ${o.lines.map((l) => l.qty + " × " + esc(l.name) + (l.price ? " · " + dollars((l.qty * l.price) / 100) : " · By quote")).join(", ")}</b>` : ""}
  ${o.total != null ? `<p>${dollars(o.total / 100)} total · ${o.batch === "made-to-order" ? (o.end ? "Ship by " + esc(o.end) : "Ship within 2 months of payment") : "Dispatch " + esc(o.start) + " to " + esc(o.end)}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
  ${o.quoteTerms ? `<p><b>Approved kit</b> · ${esc(o.quoteTerms)}<br>Shipping ${dollars(o.shipping / 100)} · Tax ${dollars(o.tax / 100)}</p>` : ""}
+ ${o.taxReview && o.status === "received" ? "<strong>Florida · Verify the delivery address and enter sales tax in cents. Shipping is free.</strong>" : ""}
+ ${o.direct ? "<strong>Direct checkout · No quote approval needed</strong>" : ""}
  ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
  ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
  ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
  ${
-   order && o.street && ["received", "quoted"].includes(o.status)
+   order && !o.direct && o.street && ["received", "quoted"].includes(o.status)
      ? `<details><summary>Approve shipping and quote</summary>${submit(
          "quote",
          "Approve quote",
-         cents(
-           "shipping",
-           "Reviewed shipping in cents",
-           o.shipping ?? o.suggested,
-         ) +
+         (o.freeGround
+           ? '<input type="hidden" name="shipping" value="0"><b>Standard shipping · Free</b>'
+           : cents(
+               "shipping",
+               "Reviewed shipping in cents",
+               o.shipping ?? o.suggested,
+             )) +
            cents("tax", "Verified tax in cents", o.tax) +
            o.lines
              .filter(

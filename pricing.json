@@ -26,5 +26,5 @@
     "end": "",
     "products": { "8": null, "4": null }
   },
-  "shipping": { "freeApproved": false, "lanes": [] }
+  "shipping": { "freeApproved": true, "lanes": [], "manualTaxStates": ["FL"] }
 }

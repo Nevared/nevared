@@ -9,7 +9,13 @@ import {
 } from "./payments.js";
 import { delivery } from "./delivery.js";
 import { validDate, lane, preorderDeadline } from "./shipping.js";
-import { policies, extras, equipment } from "../store/catalog.js";
+import {
+  policies,
+  extras,
+  equipment,
+  bundle,
+  deliveryRoute,
+} from "../store/catalog.js";
 import config from "./pricing.cjs";
 export class Input extends Error {
   constructor(message, status = 400) {
@@ -126,6 +132,9 @@ export async function engine(env, origin, provider = gateway(env)) {
           ? "\nMade to order. We ship within two months of payment. Carrier transit time is additional."
           : "\nTarget batch " + o.batch) +
         "\nPayment processing is separate from rental commission.\n";
+    if (o.freeGround && o.total == null)
+      body +=
+        "Standard ground shipping is free. We’ll confirm the sales tax and total before you pay.\n";
     if (o.total != null)
       body +=
         "Total " +
@@ -226,6 +235,25 @@ export async function engine(env, origin, provider = gateway(env)) {
         /^\d{5}(-\d{4})?$/.test(o.zip) && /^[A-Z]{2}$/.test(o.state),
         "Enter a US ZIP and two-letter state code.",
       );
+  }
+  function applyShipping(o) {
+    const eligible =
+      o.batch === "made-to-order" &&
+      o.lines.length === 1 &&
+      o.lines[0].sku === "8" &&
+      bundle(config, { 8: o.lines[0].qty }, o.lines[0].plan);
+    if (eligible) {
+      const route = deliveryRoute(config, o);
+      check(
+        route !== "mismatch",
+        "Check that the delivery state matches the ZIP code.",
+      );
+      if (route !== "quote") {
+        o.freeGround = true;
+        o.suggested = 0;
+        o.taxReview = route === "tax";
+      }
+    }
   }
   async function request(data) {
     // Retries reuse a browser-generated 192-bit nonce. Only a verifier and
@@ -360,8 +388,47 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       if (rates.every((n) => n !== null))
         o.suggested = rates.reduce((n, r, i) => n + r * o.lines[i].qty, 0);
-    } else check(o.message);
-    const subject = o.kind === "order" ? "Quote requested" : "Request received";
+      if (o.street) applyShipping(o);
+      if (data.purchase) {
+        const item = bundle(config, data.cart, data.plan);
+        check(
+          nonce &&
+            item &&
+            o.freeGround &&
+            o.batch === "made-to-order" &&
+            data.subtotal === item.total * 100 &&
+            data.purchase === (o.taxReview ? "tax" : "card"),
+          "Check the address, plan and order total before continuing.",
+          409,
+        );
+        o.shipping = 0;
+        if (!o.taxReview) {
+          o.direct = true;
+          o.tax = 0;
+          o.total = item.total * 100;
+          o.batchRevision = c.batches[o.batch].revision;
+          o.quoteTerms =
+            o.lines[0].name +
+            " · Free standard ground shipping · Ships within two months of payment, plus transit.";
+          o.status = "quoted";
+          check(
+            canPay(o, c),
+            "Online payment is paused. Refresh to request a quote.",
+            409,
+          );
+        }
+      }
+    } else {
+      check(!data.purchase);
+      check(o.message);
+    }
+    const subject = o.direct
+      ? "Checkout ready"
+      : o.taxReview
+        ? "Sales tax review requested"
+        : o.kind === "order"
+          ? "Quote requested"
+          : "Request received";
     o.history.push([o.created, subject]);
     try {
       await commit([
@@ -423,6 +490,9 @@ export async function engine(env, origin, provider = gateway(env)) {
       respondBy,
       tracking,
       version,
+      direct: !!o.direct,
+      freeGround: !!o.freeGround,
+      taxReview: !!o.taxReview,
       needsAddress: o.kind === "order" && !o.street && o.status === "received",
       zip: o.zip,
       quoteTerms: o.quoteTerms,
@@ -536,8 +606,21 @@ export async function engine(env, origin, provider = gateway(env)) {
       o.batchRevision = b.revision;
       o.start = b.start;
       o.end = b.end;
+      check(!o.direct, "Online checkout totals cannot be changed.");
       o.shipping = integer(f.shipping);
       o.tax = integer(f.tax);
+      check(
+        !o.freeGround || o.shipping === 0,
+        "Shipping is free for this order.",
+      );
+      check(
+        !(
+          o.country === "US" &&
+          config.shipping.manualTaxStates.includes(o.state) &&
+          o.batch === "made-to-order"
+        ) || o.tax > 0,
+        "Verify and enter the Florida sales tax before approving.",
+      );
       check(
         o.shipping > 0 ||
           (config.shipping.freeApproved && o.suggested === 0) ||
@@ -825,6 +908,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       if (rates.every((n) => n !== null))
         o.suggested = rates.reduce((n, r, i) => n + r * o.lines[i].qty, 0);
+      applyShipping(o);
       await save(o, "Delivery address received");
       return status(f.key);
     }
