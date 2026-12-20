@@ -567,9 +567,9 @@ if ($(".walkthrough")) {
   const cue = [0, 8, 12];
   const compare = $(".filmCompare");
   const descriptions = [
-    "NevaRed 8 releasing a power bank from the lower right dock",
+    "NevaRed 8 ready to rent at $3 per 30 minutes",
     "A phone charging from a power bank through its integrated cable",
-    "The bank back in the station and the screen confirming the return",
+    "Return confirmed on the station screen with a $6 total for one hour",
   ];
   let active = 0,
     start = 0;
@@ -628,7 +628,7 @@ if ($(".walkthrough")) {
     if (player.hidden) return;
     const chapter =
       player.currentTime >= cue[2] ? 2 : player.currentTime >= cue[1] ? 1 : 0;
-    compare.hidden = player.currentTime < 15;
+    compare.hidden = player.currentTime < 15.85;
     if (active !== chapter) select(chapter);
   };
   player.onended = () => {
@@ -657,8 +657,11 @@ if ($(".walkthrough")) {
       player.src = "/studio/rental-" + width + ".mp4";
       stat("demo_start", "8");
     }
-    if (player.hidden || player.ended)
+    if (player.hidden || player.ended) {
+      compare.hidden = true;
+      if (player.ended && !player.hidden) select(0);
       player.currentTime = player.hidden ? start : 0;
+    }
     try {
       await player.play();
     } catch (error) {
