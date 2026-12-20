@@ -43,17 +43,19 @@ export function paymentPolicy(env, origin) {
   };
   const eligible = (o, c, reserved = false) => {
     const b = c.batches[o.batch];
+    const rolling = o.batch === "made-to-order";
     return Boolean(
       enabled(c) &&
       o.terms === policies &&
       o.origin === origin &&
       b?.enabled &&
-      b.cutoff > today() &&
-      (reserved ||
-        Date.parse(b.cutoff + "T00:00:00Z") - Date.now() >= 1860000) &&
-      b.start === o.start &&
-      b.end === o.end &&
-      b.end <= preorderDeadline(new Date()) &&
+      (rolling ||
+        (b.cutoff > today() &&
+          (reserved ||
+            Date.parse(b.cutoff + "T00:00:00Z") - Date.now() >= 1860000) &&
+          b.start === o.start &&
+          b.end === o.end &&
+          b.end <= preorderDeadline(new Date()))) &&
       o.batchRevision === b.revision &&
       o.quoteTerms &&
       o.country === "US" &&
@@ -70,8 +72,10 @@ export function paymentPolicy(env, origin) {
           (stations.has(l.sku)
             ? matchesStation(l)
             : l.sku !== "custom" && c.accessories[l.sku] === l.price) &&
-          (b.capacity[l.sku] || 0) >=
-            (b.used[l.sku] || 0) + (reserved ? 0 : l.qty),
+          (rolling
+            ? l.sku === "8"
+            : (b.capacity[l.sku] || 0) >=
+              (b.used[l.sku] || 0) + (reserved ? 0 : l.qty)),
       ),
     );
   };
@@ -132,6 +136,7 @@ export const quoteSnapshot = (o) => ({
   tax: o.tax,
   total: o.total,
   batch: o.batch,
+  ...(o.batch === "made-to-order" ? { dispatchMonthsFromPayment: 2 } : {}),
   revision: o.batchRevision,
   start: o.start,
   end: o.end,

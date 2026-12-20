@@ -280,7 +280,7 @@ const questions = [
   ],
   [
     "When will my station ship?",
-    `${shippingNotice} ${batch} is our target batch. We’ll confirm the dispatch window, shipping cost and exact kit before payment. A quote request does not reserve stock.`,
+    `${shippingNotice} We prepare NevaRed 8 orders on demand. We’ll confirm the dispatch window, shipping cost and exact kit before payment. A quote request does not reserve stock.`,
   ],
   [
     "Can I set my own rental prices?",
@@ -465,7 +465,7 @@ for (let { slots: s, preorder } of stations) {
     name + " · " + s + "-slot power bank station",
     copy,
     block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p class="productIntro">${copy}</p><div class="price">${s === 8 ? "<span id=selectedCost>" + money(preorder) + "</span>" : money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
-${s === 8 ? '<a href="/pricing/">Compare plans and bundles →</a>' : ""}${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? batch + " target batch. Review shipping and availability before payment." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
+${s === 8 ? '<a href="/pricing/">Compare plans and bundles →</a>' : ""}${quantity(s, main ? "Add to cart" : "Request a quote")}<p class="note">${main ? "Made to order. Allow up to 2 months from payment for us to ship, plus carrier transit time." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
 </div></div>`) +
       block(`<div class="split"><div>${topic("Reference configuration", "What’s included")}<p>One ${name} station. ${pack || "The number and capacity of included packs require written confirmation."}</p><dl class="specList">${specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="actions">${btn("/downloads/nevared-" + s + ".pdf", "Specification sheet (PDF)", true)}<a href="/stations/${s}/nevared-${s}.txt" download>Text version ↓</a></div></div>
 <div class="flow"><h3>Options and replacements</h3><p>Confirm the adapter, US plug, reader and stand on your quote. <a href="/accessories/">Replacement packs</a> are quoted separately by dock and cable revision. Confirm availability before ordering.</p>
@@ -620,7 +620,7 @@ const zip = input(
   15,
   'autocomplete="postal-code"',
 );
-const batchField = `<label>Target batch<select name="batch"><option value="${initialBatch.month}">${batch} · Target</option></select></label>`;
+const batchField = `<label>Shipping schedule<select name="batch"><option value="${initialBatch.month}">${batch} · Target</option></select></label>`;
 const notes = `<label>Message (optional)<textarea maxlength="1500" name="message"></textarea></label>`;
 page(
   "quote",
@@ -649,7 +649,7 @@ page(
 page(
   "checkout",
   "Guest checkout",
-  "Submit your equipment selection for batch availability, address, shipping and tax review.",
+  "Submit your equipment selection for availability, address, shipping and tax review.",
   block(
     head(
       "Your selection",
@@ -657,7 +657,7 @@ page(
       "No payment or reservation. Add the full address later for exact shipping. " +
         shippingNotice,
     ) +
-      `<div class="split"><div><div id="cart"></div><p>${fee}</p><div id="mode"></div></div>${form("order", guest + zip + notes + `<details><summary>Batch preference</summary>${batchField}</details>` + terms, "Request a quote")}</div>`,
+      `<div class="split"><div><div id="cart"></div><p>${fee}</p><div id="mode"></div></div>${form("order", guest + zip + notes + `<div data-dispatch hidden>${batchField}</div>` + terms, "Request a quote")}</div>`,
   ),
 );
 for (const [route, h, desc] of [
@@ -815,7 +815,7 @@ for (const [group, routes] of Object.entries(groups)) {
         `<a class="crumb" href="/policies/">← All policies and agreements</a>
         <div class="policyLayout">
           <article class="article">
-            ${head("NevaRed · Updated December 19, 2026", title, summary)}
+            ${head(["preorders","privacy"].includes(route) ? "NevaRed · Updated December 20, 2026" : "NevaRed · Updated December 19, 2026", title, summary)}
             ${sections.map(([heading, detail]) => `<h2>${heading}</h2><p>${detail}</p>`).join("")}
             <h2>Contact NevaRed</h2><div class="direct">${direct}</div><p><a href="/quote/">Free equipment quote</a> · <a href="/upgrade/">Upgrade a station</a></p>
           </article>

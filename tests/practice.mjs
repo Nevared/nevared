@@ -86,6 +86,74 @@ try {
   assert.equal(await p.locator("#results article").count(), 3);
   assert.match(await p.innerText("#results"), /refunded/);
   await clean();
+  await p.click('[data-tab="Batches"]');
+  p.once("dialog", (dialog) => dialog.accept());
+  await p.click('[data-submit="madeToOrder"] button');
+  await text("Pause made-to-order quotes");
+  const buyer = await ctx.newPage();
+  buyer.setDefaultTimeout(6500);
+  buyer.on("pageerror", (e) => errors.push(e.message));
+  await buyer.goto(lab.origin + "/quote/?plan=standard&qty=5");
+  await buyer.waitForSelector("#order button:enabled");
+  assert.equal(await buyer.inputValue("[name=batch]"), "made-to-order");
+  for (const [key, value] of Object.entries({
+    name: "Test buyer",
+    email: "buyer@example.invalid",
+    zip: "33440",
+  }))
+    await buyer.fill("#order [name=" + key + "]", value);
+  await buyer.check("#order [name=agree]");
+  await buyer.click("#order button");
+  await buyer.click("#record summary");
+  for (const [key, value] of Object.entries({
+    street: "Sample Lane",
+    city: "Example",
+    state: "FL",
+  }))
+    await buyer.fill("#delivery [name=" + key + "]", value);
+  await buyer.click("#delivery button");
+  await buyer.waitForSelector("#delivery", { state: "detached" });
+  await p.reload();
+  await p.fill("[name=secret]", lab.manager);
+  await p.click("#login button");
+  await p
+    .getByText("Approve shipping and quote", { exact: true })
+    .first()
+    .click();
+  const approval = p.locator("[data-submit=quote]").first();
+  for (const [key, value] of Object.entries({
+    shipping: "2000",
+    tax: "1000",
+    reply: "Simulated quote",
+  }))
+    await approval.locator("[name=" + key + "]").fill(value);
+  await approval.locator("[name=reviewed]").check();
+  p.once("dialog", (d) => d.accept());
+  await approval.locator("button").click();
+  await p
+    .getByText(/Ship within 2 months of payment/)
+    .first()
+    .waitFor();
+  await buyer.click("#refresh");
+  await buyer.waitForSelector("#pay");
+  assert.match(
+    await buyer.innerText("#record"),
+    /Ships within 2 months of payment/,
+  );
+  assert.match(await buyer.innerText("#pay"), /\$5,025/);
+  await buyer.check("#agree");
+  await buyer.click("#pay");
+  await buyer.click('[formaction$="/success"]');
+  await buyer.getByText("Payment confirmed", { exact: true }).first().waitFor();
+  assert.match(await buyer.innerText("#record"), /Ship by \d{4}-\d{2}-\d{2}/);
+  assert.doesNotMatch(
+    await buyer.innerText("#record"),
+    /undefined|Invalid Date/,
+  );
+  await buyer.close();
+  console.log(
+    "Made-to-order mobile quote, manager approval, checkout and ship-by date passed",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Resume, print privacy, manager, refund and",

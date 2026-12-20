@@ -41,7 +41,11 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   function batches(c) {
     const id = $("#month")?.value || Object.keys(c.batches)[0],
       b = c.batches[id] || { capacity: {}, used: {} };
-    return `<div class="split"><div><h2>Batches</h2><label>Choose month or add another<input type="month" id="month" value="${esc(id)}"></label>
+    const rolling = c.batches["made-to-order"];
+    return `<section class="row"><h2>Made-to-order NevaRed 8</h2>
+    <p>${rolling?.enabled ? "Enabled" : "Off"} · ${rolling?.used?.[8] || 0} units allocated. Review each kit, destination, freight and tax before approving a quote. Ship within two months of payment. Changing this setting invalidates unpaid made-to-order quotes.</p>
+    ${submit("madeToOrder", rolling?.enabled ? "Pause made-to-order quotes" : "Enable made-to-order quotes", "")}
+    </section><div class="split"><div><h2>Batches</h2><label>Choose month or add another<input type="month" id="month" value="${esc(id)}"></label>
  ${submit(
    "batch",
    "Save batch",
@@ -73,8 +77,8 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   function record(o) {
     const order = o.kind === "order";
     return `<article class="panel record" data-id="${o.id}"><small>${o.id} · ${esc(o.kind)} · ${esc(o.status)} · ${new Date(o.created).toLocaleString()}</small><h2>${esc(o.name)}</h2><p>${esc(o.email)}<br>${esc([o.street, o.city, o.state, o.zip, o.country].filter(Boolean).join(", "))}</p>
- <p>${esc(o.message)}</p>${order && !o.street ? "Awaiting delivery address" : ""}${order ? `<b>${o.batch} · ${o.lines.map((l) => l.qty + " × " + esc(l.name) + (l.price ? " · " + dollars((l.qty * l.price) / 100) : " · By quote")).join(", ")}</b>` : ""}
- ${o.total != null ? `<p>${dollars(o.total / 100)} total · Dispatch ${o.start} to ${o.end}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
+ <p>${esc(o.message)}</p>${order && !o.street ? "Awaiting delivery address" : ""}${order ? `<b>${o.batch === "made-to-order" ? "Made to order" : esc(o.batch)} · ${o.lines.map((l) => l.qty + " × " + esc(l.name) + (l.price ? " · " + dollars((l.qty * l.price) / 100) : " · By quote")).join(", ")}</b>` : ""}
+ ${o.total != null ? `<p>${dollars(o.total / 100)} total · ${o.batch === "made-to-order" ? (o.end ? "Ship by " + esc(o.end) : "Ship within 2 months of payment") : "Dispatch " + esc(o.start) + " to " + esc(o.end)}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
  ${o.quoteTerms ? `<p><b>Approved kit</b> · ${esc(o.quoteTerms)}<br>Shipping ${dollars(o.shipping / 100)} · Tax ${dollars(o.tax / 100)}</p>` : ""}
  ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
  ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
@@ -247,6 +251,15 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
           : ["reviewed", "enabled"].includes(k)
             ? true
             : v;
+    }
+    if (action === "madeToOrder") {
+      if (
+        !confirm(
+          "Change made-to-order availability? Unpaid made-to-order quotes will require review.",
+        )
+      )
+        return;
+      body.enabled = !data.settings.batches["made-to-order"]?.enabled;
     }
     if (action === "batch") body.month = $("#month").value;
     if (

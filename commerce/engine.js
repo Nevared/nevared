@@ -8,7 +8,7 @@ import {
   quoteSnapshot,
 } from "./payments.js";
 import { delivery } from "./delivery.js";
-import { validDate, lane } from "./shipping.js";
+import { validDate, lane, preorderDeadline } from "./shipping.js";
 import { policies, extras, equipment } from "../store/catalog.js";
 import config from "./pricing.cjs";
 export class Input extends Error {
@@ -122,8 +122,9 @@ export async function engine(env, origin, provider = gateway(env)) {
               (l.price ? " · " + amounts(l.price * l.qty) : " · Custom quote"),
           )
           .join(", ") +
-        "\nTarget batch " +
-        o.batch +
+        (o.batch === "made-to-order"
+          ? "\nMade to order. We ship within two months of payment. Carrier transit time is additional."
+          : "\nTarget batch " + o.batch) +
         "\nPayment processing is separate from rental commission.\n";
     if (o.total != null)
       body +=
@@ -295,7 +296,9 @@ export async function engine(env, origin, provider = gateway(env)) {
       check(
         data.agree === true &&
           data.terms === policies &&
-          Object.hasOwn(c.batches, data.batch),
+          typeof data.batch === "string" &&
+          Object.hasOwn(c.batches, data.batch) &&
+          (data.batch !== "made-to-order" || c.batches[data.batch].enabled),
         "Check your batch and accept the terms.",
       );
       o.batch = data.batch;
@@ -424,7 +427,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       zip: o.zip,
       quoteTerms: o.quoteTerms,
       accepted: o.accepted,
-      originalEnd: o.agreement?.end,
+      originalEnd: o.originalEnd ?? o.agreement?.end,
       resume: canContinue(o, c),
       pay: canPay(o, c),
       mode: c.mode,
@@ -446,6 +449,17 @@ export async function engine(env, origin, provider = gateway(env)) {
         c.mode === "closed" || enabled(c),
         "The environment has not been authorized for this payment mode.",
       );
+    } else if (f.action === "madeToOrder") {
+      const previous = c.batches["made-to-order"];
+      check(
+        typeof f.enabled === "boolean" && f.enabled !== !!previous?.enabled,
+      );
+      c.batches["made-to-order"] = {
+        enabled: f.enabled,
+        revision: (previous?.revision ?? 0) + 1,
+        used: previous?.used ?? {},
+        capacity: {},
+      };
     } else if (f.action === "batch") {
       const id = txt(f.month, 7);
       check(validDate(id + "-01") && id >= "2027-02");
@@ -486,7 +500,9 @@ export async function engine(env, origin, provider = gateway(env)) {
     await commit(saveSettings(c));
   }
   async function admin(f) {
-    if (["batch", "mode", "pause", "accessory"].includes(f.action))
+    if (
+      ["batch", "mode", "pause", "accessory", "madeToOrder"].includes(f.action)
+    )
       return configure(f);
     if (f.action === "retryMail") {
       check(
@@ -514,7 +530,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       const b = c.batches[o.batch];
       check(
-        b.enabled && b.cutoff > date(),
+        b.enabled && (o.batch === "made-to-order" || b.cutoff > date()),
         "Set the confirmed batch window first.",
       );
       o.batchRevision = b.revision;
@@ -597,10 +613,11 @@ export async function engine(env, origin, provider = gateway(env)) {
     o.accepted = Date.now();
     o.paymentMode = c.mode;
     o.agreement = quoteSnapshot(o);
-    o.expires = Math.min(
-      Math.floor(o.accepted / 1000) + 3600,
-      Date.parse(b.cutoff + "T00:00:00Z") / 1000,
-    );
+    const sessionEnd = Math.floor(o.accepted / 1000) + 3600;
+    o.expires =
+      o.batch === "made-to-order"
+        ? sessionEnd
+        : Math.min(sessionEnd, Date.parse(b.cutoff + "T00:00:00Z") / 1000);
     check(
       o.expires * 1000 - o.accepted >= 1860000,
       "Too close to the cutoff to start a secure checkout.",
@@ -648,13 +665,27 @@ export async function engine(env, origin, provider = gateway(env)) {
     o.status = status;
     return save(o, label, c, event);
   }
-  async function settle(o, s, event) {
+  async function settle(o, s, event, eventTime) {
     check(o.session && sessionMatches(o, s, live), "Session mismatch.", 409);
     if (o.status !== "pending") return;
     if (s.payment_status === "paid" && s.status === "complete") {
       check(/^pi_/.test(s.payment_intent));
       o.status = "paid";
       o.intent = s.payment_intent;
+      if (o.batch === "made-to-order") {
+        // Use the signed payment time. Reconciliation without an event uses
+        // the earlier checkout date so delayed delivery cannot extend shipping.
+        const stamp = eventTime * 1000;
+        const base = new Date(
+          Number.isSafeInteger(stamp) &&
+            stamp >= o.accepted - 1000 &&
+            stamp <= Date.now()
+            ? stamp
+            : o.accepted,
+        );
+        o.start = base.toISOString().slice(0, 10);
+        o.originalEnd = o.end = preorderDeadline(base);
+      }
       return save(o, "Payment received · Order confirmed", null, event);
     }
     if (s.status === "expired" && s.payment_status === "unpaid")
@@ -874,7 +905,7 @@ export async function engine(env, origin, provider = gateway(env)) {
         );
         return release(o, "failed", "Payment failed", event.id);
       }
-      await settle(o, item, event.id);
+      await settle(o, item, event.id, event.created);
     } else if (
       ["refund.updated", "refund.created", "refund.failed"].includes(
         event.type,

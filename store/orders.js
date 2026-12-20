@@ -78,15 +78,19 @@ export async function start({
           ...c.batches.map(
             ({ month, start, end }) =>
               new Option(
-                new Date(month + "-01T12:00Z").toLocaleDateString("en-US", {
-                  month: "long",
-                  year: "numeric",
-                  timeZone: "UTC",
-                }) + (start ? " · " + start + " to " + end : " · Target"),
+                month === "made-to-order"
+                  ? "Made to order · Ships within 2 months of payment"
+                  : new Date(month + "-01T12:00Z").toLocaleDateString("en-US", {
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    }) + (start ? " · " + start + " to " + end : " · Target"),
                 month,
               ),
           ),
         );
+        const dispatch = list.closest("[data-dispatch]");
+        if (dispatch) dispatch.hidden = list.options.length <= 1;
         if ($("#mode"))
           $("#mode").innerHTML =
             '<p class="note">' +
@@ -201,7 +205,7 @@ export async function start({
  ${o.resume ? '<button id="resume" class="btn">Resume checkout</button>' : ""}
  ${["paid", "delay", "shipped", "refunding", "refunded", "refund_review"].includes(o.status) ? '<button id="print" class="plain">Print order record</button>' : ""}
  ${o.lines.map((l) => line(l.qty + " × " + l.name, l.price !== null ? money(l.price * l.qty) : "By quote")).join("")}
- ${o.batch ? line("Batch", o.batch) : ""}${o.start ? line("Dispatch", o.start + " to " + o.end) : ""}
+ ${o.batch === "made-to-order" ? line("Made to order", o.end ? "Ship by " + o.end : "Ships within 2 months of payment, plus transit") : (o.batch ? line("Batch", o.batch) : "") + (o.start ? line("Dispatch", o.start + " to " + o.end) : "")}
  ${o.total != null ? line("Shipping", money(o.shipping)) + line("Tax", money(o.tax)) + line("Total", money(o.total)) : ""}
  ${o.reply ? `<p>${escape(o.reply)}</p>` : ""}${o.tracking ? line("Shipment tracking", o.tracking) : ""}
  ${o.status === "delay" ? `<p>We propose shipping by ${escape(o.proposed)}. Accept before ${escape(o.respondBy)} UTC or cancel for a full refund. Without your consent, we’ll cancel and issue a refund.</p><button class="btn" id="accept">Accept revised date</button>` : ""}

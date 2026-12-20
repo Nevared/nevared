@@ -105,6 +105,7 @@ async function fixture(cap = 1) {
       raw = JSON.stringify({
         id,
         type,
+        created: t,
         livemode: false,
         data: { object: item },
       });
@@ -934,6 +935,80 @@ test("production sends once for a replayed request and cannot use preview keys",
   assert.equal(calls.length, 1);
 });
 
+test("Made-to-order shipping follows payment, including month-end, cancellation, and missed dispatch", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-20T15:00:00Z"),
+  });
+  const { a, setup, quote, pay, calls, signed, sessions } = await fixture();
+  const batch = "made-to-order";
+  const buyer = { ...order, batch, plan: "standard", cart: { 8: 10 } };
+  await assert.rejects(a.request(buyer));
+  await setup({ action: "madeToOrder", enabled: true });
+  const old = await quote(buyer);
+  assert.equal(old.end, undefined);
+  assert.equal(old.total, 952000);
+  assert.equal(old.pay, true);
+  await setup({ action: "madeToOrder", enabled: false });
+  await setup({ action: "madeToOrder", enabled: true });
+  await assert.rejects(a.checkout(old.key, old.version, true));
+  const first = await quote(buyer),
+    second = await quote(buyer);
+  t.mock.timers.setTime(Date.parse("2026-12-30T23:55:00Z"));
+  await a.checkout(first.key, first.version, true);
+  const s = sessions["cs_test_" + first.id];
+  Object.assign(s, {
+    status: "complete",
+    payment_status: "paid",
+    payment_intent: "pi_made",
+  });
+  t.mock.timers.tick(600000);
+  await signed(s, "evt_first");
+  const paid = await a.status(first.key);
+  assert.equal(paid.start, "2026-12-31");
+  assert.equal(paid.end, "2027-02-28");
+  assert.equal(
+    (await a.list()).orders.find((o) => o.id === first.id).agreement
+      .dispatchMonthsFromPayment,
+    2,
+  );
+  t.mock.timers.setTime(Date.parse("2027-01-01T13:00:00Z"));
+  await signed(s, "evt_again");
+  assert.equal((await a.status(first.key)).end, paid.end);
+  await pay(second);
+  assert.equal((await a.status(second.key)).end, "2027-03-01");
+  assert.equal((await a.settings()).batches[batch].used[8], 20);
+  await a.customer({ key: second.key, action: "cancel" });
+  assert.equal((await a.settings()).batches[batch].used[8], 10);
+  t.mock.timers.setTime(Date.parse("2027-03-01T12:00:00Z"));
+  await a.sweep();
+  assert.equal((await a.status(first.key)).status, "refunded");
+  assert.equal(calls.refund, 2);
+  assert.equal((await a.settings()).batches[batch].used[8], 0);
+});
+test("Made-to-order quotes keep unlisted quantities and larger stations out of checkout", async () => {
+  const { setup, a, quote, calls } = await fixture();
+  const batch = "made-to-order";
+  await setup({ action: "madeToOrder", enabled: true });
+  for (const cart of [{ 12: 1 }, { 8: 1, 12: 1 }]) {
+    const x = await quote({ ...order, cart, batch });
+    assert.equal(x.pay, false);
+    await assert.rejects(a.checkout(x.key, x.version, true));
+  }
+  const { id, key } = await a.request({ ...order, batch, cart: { 8: 7 } });
+  await a.admin({
+    action: "quote",
+    id,
+    version: 1,
+    shipping: 500,
+    tax: 100,
+    reviewed: true,
+    reply: "Custom order",
+    custom: { 8: 100000 },
+  });
+  assert.equal((await a.status(key)).pay, false);
+  assert.equal(calls.create, 0);
+});
 test("a preorder cannot enter checkout beyond two calendar months", async () => {
   const { preorderDeadline } = await import("../commerce/shipping.js");
   assert.equal(preorderDeadline(new Date("2026-12-31")), "2027-02-28");

@@ -52,15 +52,15 @@ export const policies = {
     leadTime,
     [
       "Requesting a quote",
-      "Selecting a target batch lets us check availability. A target month is an estimate. Sending a request does not take payment, hold stock or start the shipping clock.",
+      "We prepare NevaRed 8 stations to order. We review your selection, shipping destination and timing before payment. Sending a request does not take payment, hold stock or start the shipping clock.",
     ],
     [
       "Before payment",
-      'Review your equipment, accessories, delivery address, warranty, freight, tax, total price and dispatch dates. Ask us to correct any errors first. Check the <a href="/agreement/">software fees</a> separately. You can decline the quote without charge.',
+      'Review your equipment, accessories, delivery address, warranty, freight, tax, total price and shipping timeframe. Ask us to correct any errors first. Check the <a href="/agreement/">software fees</a> separately. You can decline the quote without charge.',
     ],
     [
       "Confirming a preorder",
-      'When checkout is available, the full approved amount is due at checkout. A temporary capacity hold can expire if payment is incomplete. Check <a href="/tracking/">order tracking</a> before retrying an interrupted payment. The confirmed dispatch window is the commitment for your order.',
+      'When checkout is available, the full approved amount is due at checkout. An unfinished checkout can expire. For made-to-order equipment, your order record will show the ship-by date once payment is confirmed. Check <a href="/tracking/">order tracking</a> before retrying an interrupted payment. The confirmed dispatch window is the commitment for your order.',
     ],
     [
       "Changing or canceling",
@@ -234,7 +234,7 @@ export const policies = {
     "NevaRed uses information from this website to respond to you, prepare quotes, manage orders and protect the service.",
     [
       "Information we receive",
-      "Forms collect your name, email and message. Hosting requests include venue details. Equipment requests include your postal code, selected items, plan, quantities, target batch and terms acknowledgment. We collect your full address for exact shipping. We keep replies, status history, shipment details and applicable payment and refund references. Hosting and security systems process technical information including IP address, request time and route.",
+      "Forms collect your name, email and message. Hosting requests include venue details. Equipment requests include your postal code, selected items, plan, quantities, shipping schedule and terms acknowledgment. We collect your full address for exact shipping. We keep replies, status history, shipment details and applicable payment and refund references. Hosting and security systems process technical information including IP address, request time and route.",
     ],
     [
       "On your device",

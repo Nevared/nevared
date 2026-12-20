@@ -187,7 +187,15 @@ export async function handle(
         mode: c.mode,
         staging: !production,
         batches: Object.entries(c.batches)
-          .filter(([id, b]) => b.enabled || id === "2027-02")
+          .filter(
+            ([id, b]) =>
+              b.enabled ||
+              (id === "2027-02" && !c.batches["made-to-order"]?.enabled),
+          )
+          .sort(
+            ([a], [b]) =>
+              Number(b === "made-to-order") - Number(a === "made-to-order"),
+          )
           .map(([month, b]) => ({
             month,
             start: b.enabled ? b.start : "",
