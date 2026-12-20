@@ -1092,3 +1092,34 @@ test("a station upgrade inquiry cannot authorize payment or modify another reque
   );
   assert.equal(calls.create, 0);
 });
+
+test("Unlisted products stay unavailable even if the host retains old assets", async () => {
+  const get = (path, method = "GET") =>
+    handle(
+      new Request("https://nevared.com" + path, { method }),
+      { STAGE: "production" },
+      () => new Response("cached"),
+    );
+  for (const path of [
+    "/stations/4/",
+    "/stations/4?from=old",
+    "/stations/4/nevared-4.txt",
+    "/downloads/nevared-4.pdf",
+    "/studio/nevared-4.glb.gz",
+    "/studio/4-0.svg",
+    "/media/4-card.webp",
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const reply = await get(path, method);
+      assert.equal(reply.status, 404, path);
+      assert.doesNotMatch(await reply.text(), /cached/);
+    }
+  }
+  for (const path of [
+    "/stations/48/",
+    "/studio/48-0.svg",
+    "/studio/nevared-8.glb.gz",
+    "/downloads/nevared-8.pdf",
+  ])
+    assert.equal((await get(path)).status, 200, path);
+});
