@@ -2,10 +2,13 @@
 
 Updated December 19, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
 
-## December 19 • Local review on v3
+## December 19 • Published to NevaRed.com
+
+- [x] Published the approved quote-only site at [NevaRed.com](https://nevared.com/) from main and production revision `a614eec1b926569cec3715ee599a4e2662d0747c`. Previous production revision `a0c9ce3da6c16cdd50f20016833ef17f301f124f` is the rollback reference. Review new plan quotes before restoring older order handling.
+- [x] Passed 47 local tests. Verified the protected main preview and live public files, 44 routes, redirects, DNSSEC, protected DNS baseline and closed payment mode. The live customer flow showed a $6 receipt and $4,995 for five Standard stations at 390 and 1440 pixels. Confirmed 404 responses for unlisted NevaRed 4 links, including previously retained assets. No live orders, payments or test emails were submitted.
 
 - [x] Retain the existing site, logo, animation, keyboard controls and motion preferences. Show the hero, rental demo, calculator, plan selector and product details in that order. Keep the starting price in the hero and explain commission and shipping later. Review public copy, policies, forms, notifications and metadata.
-- [x] Keep bundles inside the interactive plan selector on the homepage and pricing page. Add [pricing](http://127.0.0.1:4533/pricing/) for Starter and Standard. Use the approved 1, 3, 5 and 10 station totals. Unlisted quantities, including 20+, require a written quote. The server determines unit prices and snapshots the chosen commission.
+- [x] Keep bundles inside the interactive plan selector on the homepage and pricing page. Add [pricing](https://nevared.com/pricing/) for Starter and Standard. Use the approved 1, 3, 5 and 10 station totals. Unlisted quantities, including 20+, require a written quote. The server determines unit prices and snapshots the chosen commission.
 - [x] Carry selections into quotes, carts, administrator review, tracking, email and controlled checkout validation. Keep the full shipping address in the second step. Preserve cancellation and refund flows.
 - [x] Add custom quotes, financing inquiries and individual upgrade requests. The $349 per station upgrade needs manual verification and confirmation. Requests alone cannot collect funds or change active rental fees.
 - [x] Add the 18-second 3D rental preview with illustrative card, release, charging, return and Operator screens. Load the appropriate 600, 900 or 1320 pixel film only on request. Preserve static chapters. The sample rental is $3 per 30 minutes and the one-hour receipt totals $6.
@@ -15,8 +18,8 @@ Updated December 19, 2026. This is the single working backlog. Prior handoffs re
 - [x] Validate 44 routes at four viewport widths, including 390-pixel automated accessibility checks. Verify local Stripe fixtures, simulated notices, phone and desktop transitions, all bundle prices, custom quote and tracking flows. Browser results are in the local review folder.
 - [ ] Confirm actual pack counts, dimensions, loaded weights, power adapter, reader model, unattended approval, station connectivity, battery compatibility and written warranty for every offered configuration. Demonstrate payment, release, charging and return with physical equipment.
 - [ ] Confirm exact freight, battery shipment eligibility, taxes, service availability and refund handling. Verify the final seller identity and review revised agreements, fees and upgrade confirmation workflow before release.
-- [ ] Rehearse the new quote format on protected staging with the real test-mode integrations, including inbox delivery, before any public promotion. The local simulator sends no mail and takes no payments. Review old unpaid quotes separately under the new policy version.
-- [ ] Get explicit approval before production publication, indexing or payments. Keep robots, page and header restrictions until discovery is approved. For Search Console, verify the domain property and submit the reviewed sitemap only after the indexing decision.
+- [ ] Rehearse the new quote format on protected staging with the real test-mode integrations, including inbox delivery, before opening payments. The local simulator sends no mail and takes no payments. Review old unpaid quotes separately under the new policy version.
+- [ ] Get separate approval before enabling search indexing or accepting payments. Keep robots, page and header restrictions until discovery is approved. For Search Console, verify the domain property and submit the reviewed sitemap only after the indexing decision.
 
 ## Historical Phase 1 • Equipment checkout integrated, live payments closed
 
