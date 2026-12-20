@@ -1,4 +1,5 @@
 import config from "./pricing.cjs";
+import { matchesStripeKey } from "./providers.js";
 import { policies, equipment } from "../store/catalog.js";
 import { states, preorderDeadline } from "./shipping.js";
 const stations = new Map(config.stations.map((s) => [String(s.slots), s]));
@@ -26,13 +27,13 @@ export function paymentPolicy(env, origin) {
         c.mode === "test" &&
         (origin === "https://v3.nevared.pages.dev" ||
           /^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) &&
-        !!env.STRIPE_KEY?.startsWith("sk_test_")
+        matchesStripeKey(env.STRIPE_KEY, false)
       );
     return Boolean(
       origin === "https://nevared.com" &&
       ["controlled", "open"].includes(c.mode) &&
       env.PAYMENTS_APPROVED === c.mode &&
-      env.STRIPE_KEY?.startsWith("sk_live_") &&
+      matchesStripeKey(env.STRIPE_KEY, true) &&
       env.MAIL_KEY &&
       env.MAIL_FROM &&
       env.AUTOMATION_READY === "yes" &&
