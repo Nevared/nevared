@@ -1,6 +1,19 @@
 import { engine, Input } from "./engine.js";
 import { hash, ProcessorError } from "./providers.js";
 import staging from "./staging.js";
+import config from "./pricing.cjs";
+
+// A host may retain files from earlier builds. Check the current listing before
+// handing any station detail, sheet, photo or 3D model to the asset service.
+const retired = new Set(
+  config.stations.filter((s) => s.listed === false).map((s) => String(s.slots)),
+);
+function retiredPath(path) {
+  const match = path.match(
+    /^\/(?:stations\/(\d+)(?:\/|$)|downloads\/nevared-(\d+)\.|(?:media|studio)\/(?:nevared-)?(\d+)[.-])/,
+  );
+  return match && retired.has(match[1] || match[2] || match[3]);
+}
 const json = (data, status = 200) =>
   Response.json(data, {
     status,
@@ -89,6 +102,22 @@ export async function handle(
     if (!path.startsWith("/api/")) {
       if (!["GET", "HEAD"].includes(req.method))
         return json({ error: "Method not supported" }, 405);
+      if (retiredPath(path))
+        return new Response(
+          req.method === "HEAD"
+            ? null
+            : '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Station unavailable | NevaRed</title><link rel="stylesheet" href="/style.css"><main class="wrap section"><h1>Station unavailable</h1><a class="btn" href="/stations/">Browse available stations</a></main></html>',
+          {
+            status: 404,
+            headers: {
+              "Content-Type": "text/html;charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex, nofollow",
+              "Content-Security-Policy":
+                "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            },
+          },
+        );
       const res = await next();
       if (production) return res;
       const h = new Headers(res.headers);
