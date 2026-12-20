@@ -2359,6 +2359,23 @@ output {
   min-height: 44px;
   padding: 10px 16px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .chapters button,
+  .chapters button > span:first-child,
+  .chapters b {
+    transition:
+      border-color 350ms ease,
+      color 350ms ease;
+  }
+  .filmCompare:not([hidden]) {
+    animation: filmReveal 380ms ease-out;
+  }
+  @keyframes filmReveal {
+    from {
+      opacity: 0;
+    }
+  }
+}
 .film:has(.filmCompare:not([hidden])) .filmTime {
   display: none;
 }

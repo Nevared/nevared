@@ -348,12 +348,46 @@ async function video(p, w) {
   await p.waitForFunction(
     () => document.querySelector("video").currentTime > 12.04,
   );
-  await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  const compare = p.locator(".filmCompare");
+  await player.evaluate((v) => {
+    v.pause();
+    v.currentTime = 15.4;
+  });
+  await p.waitForFunction(() => !document.querySelector("video").seeking);
+  assert(await compare.isHidden());
+  await player.evaluate((v) => {
+    v.currentTime = 16.2;
+  });
+  await compare.waitFor({ state: "visible" });
+  await player.evaluate((v) => {
+    v.currentTime = 17.8;
+  });
+  await play.click();
+  await p.waitForFunction(() => document.querySelector("video").ended);
+  assert.equal(await play.textContent(), "Replay");
+  await play.click();
+  await p.waitForFunction(() => {
+    const v = document.querySelector("video");
+    return !v.paused && v.currentTime < 2;
+  });
+  assert(await compare.isHidden());
+  assert.equal(
+    await p.locator('[data-chapter="0"]').getAttribute("aria-pressed"),
+    "true",
+  );
+  // Tall viewports can still show the edge of the film above the fold.
+  await p.evaluate(() =>
+    scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: "instant",
+    }),
+  );
+  assert(await film.evaluate((el) => el.getBoundingClientRect().bottom < 0));
   await p.waitForFunction(() => document.querySelector("video").paused);
   await secure(p);
   console.log(
     w,
-    "on-demand video, chapter selection, pause outside viewport passed",
+    "on-demand video, chapters, receipt, replay and offscreen pause passed",
   );
 }
 try {

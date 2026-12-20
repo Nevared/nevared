@@ -146,7 +146,7 @@ const chapters = [
 ];
 export const walkthrough = `<div class="walkthrough">
   <div class="film">
-    <img src="/studio/preview-rent.webp" alt="NevaRed 8 releasing a power bank from the lower right dock" loading="lazy" decoding="async" width="820" height="656">
+    <img src="/studio/preview-rent.webp" alt="NevaRed 8 ready to rent at $3 per 30 minutes" loading="lazy" decoding="async" width="820" height="656">
     <video hidden muted playsinline preload="none" aria-label="Silent rental demonstration. The three steps are described alongside."></video>
     <button type="button" hidden class="playFilm"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9z"/></svg><span>Play demo</span></button>
     <span class="filmTime">0:18</span><a hidden class="btn filmCompare" href="/pricing/">Compare Plans →</a>
