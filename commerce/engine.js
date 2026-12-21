@@ -1181,8 +1181,8 @@ export async function engine(env, origin, provider = gateway(env)) {
     const rows = (
       await sql(
         pausing
-          ? "SELECT data,version FROM records WHERE json_extract(data,'$.status')='pending' ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 2"
-          : "SELECT data,version FROM records WHERE json_extract(data,'$.status') IN ('creating','pending','refunding','delay','paid') ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 2",
+          ? "SELECT data,version FROM records WHERE json_extract(data,'$.status')='pending' ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 5"
+          : "SELECT data,version FROM records WHERE json_extract(data,'$.status') IN ('creating','pending','refunding','delay','paid') ORDER BY coalesce(json_extract(data,'$.checked'),0),created LIMIT 5",
       ).all()
     ).results;
     const errors = [];

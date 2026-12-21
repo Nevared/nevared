@@ -154,17 +154,30 @@ export function gateway(env, send = fetch) {
       return request("checkout/sessions", f, "checkout-" + o.id);
     },
     async findSession(o) {
-      const params = new URLSearchParams({
-        "created[gte]": Math.floor(o.accepted / 1000) - 300,
-        "created[lte]": o.expires + 300,
-        limit: 100,
-      });
-      const res = await request("checkout/sessions?" + params);
-      const matches = res.data.filter(
-        (s) => s.client_reference_id === o.id || s.metadata?.order === o.id,
-      );
+      const matches = [];
+      let after;
+      let complete = false;
+      for (let page = 0; page < 5; page++) {
+        const params = new URLSearchParams({
+          "created[gte]": Math.floor(o.accepted / 1000) - 300,
+          "created[lte]": o.expires + 300,
+          limit: 100,
+          ...(after ? { starting_after: after } : {}),
+        });
+        const res = await request("checkout/sessions?" + params);
+        for (const s of res.data) {
+          if (s.client_reference_id === o.id || s.metadata?.order === o.id)
+            matches.push(s);
+        }
+        if (res.has_more === false) {
+          complete = true;
+          break;
+        }
+        after = res.data.at(-1)?.id;
+        if (!after) break;
+      }
       if (
-        res.has_more !== false ||
+        !complete ||
         matches.length > 1 ||
         matches.some(
           (s) => s.client_reference_id !== o.id || s.metadata?.order !== o.id,

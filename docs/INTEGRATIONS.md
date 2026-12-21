@@ -8,7 +8,10 @@
   - Production branch: `production` → `https://nevared.com` (alias `nevared.pages.dev` blocked with HTTP 403 in `STAGE=production`).
   - Preview branches (`main`, `v3`, etc.): protected behind `__Host-review` cookie (HTTP 401 without cookie).
   - Build command: `node tools/verify.mjs --build-only`, output dir: `dist`, compatibility date: `2026-12-15`.
-- **Legacy Project (`nevared-preview`):** Outdated Dec 15 v1 static upload still publicly reachable on `nevared-preview.pages.dev`. Pending owner confirmation to delete.
+- **Legacy Project (`nevared-preview`):** Backed up (12 files in `.local/backups/nevared-preview-2026-12-21/`) and **deleted** Dec 21, 2026 (`HTTP 530`).
+- **Zero Trust Access (Free):** Organization `nevared.cloudflareaccess.com`, One-Time PIN IdP, app `NevaRed Manager` protecting `nevared.com/manage` and `nevared.com/api/manage` (2 owner emails allowlisted, `12h` session). Verified `/`, `/tracking/`, `/api/catalog`, `/api/webhook`, and `/api/maintenance` bypass Access cleanly.
+- **Turnstile (Free Managed):** Widget `NevaRed Storefront Forms` (public sitekey `0x4AAAAAAG7VrM6Yixc2FiBd`, domains: `nevared.com`, `main.nevared.pages.dev`, `v3.nevared.pages.dev`). `TURNSTILE_SECRET` encrypted in Pages; server-side Siteverify activates automatically when branch deploys.
+- **Alerting Policies (Free, to `cristian@nevared.com`):** Active for `workers_observability_issue_detected`, `universal_ssl_event_type`, and `dos_attack_l7`. (Add `pages_event_alert` manually in dashboard if desired — API rejected `EVENT_DEPLOYMENT_FAILED` enum.)
 - **D1 Databases (separate per environment):**
   - Production binding `DB`: `nevared-v3-production`
   - Preview binding `DB`: `nevared-v3-staging`
@@ -16,13 +19,13 @@
 - **Zone Settings (updated Dec 21, 2026):**
   - `email_obfuscation`: `off` (prevents `[email protected]` rewriting & `/cdn-cgi/l/email-protection` 404s)
   - `min_tls_version`: `1.2`
-  - `security_header.strict_transport_security`: `enabled: true`, `max_age: 31536000`, `include_subdomains: false` (keep `false` while `*.nevared.com` parking wildcard exists), `preload: false`, `nosniff: true`
+  - `security_header.strict_transport_security`: `enabled: true`, `max_age: 31536000`, `include_subdomains: true`, `preload: false`, `nosniff: true` (upgraded after removing `*.nevared.com` wildcard)
   - `bot_management`: `fight_mode: false`, `ai_bots_protection: "disabled"`, `is_robots_txt_managed: false`
   - `redirect` ruleset: 301 HTTP and `www` → `https://nevared.com`, preserving path/query, excluding `/.well-known/acme-challenge/`.
   - DNSSEC: active (`ECDSAP256SHA256`).
-- **DNS Architecture (15 records):**
+- **DNS Architecture (14 records):**
   - Apex & `www`: proxied CNAME → `nevared.pages.dev`
-  - Wildcard `*`: leftover DNS-only CNAME → `uixie.porkbun.com` (pending owner approval to remove)
+  - Stray `*.nevared.com` Porkbun parking wildcard: **removed** Dec 21, 2026 (`NXDOMAIN` verified; all 14 real records intact)
   - Zoho Mail: 3 MX (`mx`, `mx2`, `mx3.zoho.com`), apex SPF (`zohomail.com`, `_spf.porkbun.com`), Zoho verify TXT, `zmail._domainkey` DKIM
   - DMARC: `_dmarc` TXT (`p=none`, monitoring only)
   - Resend subdomain `notify.nevared.com`: `resend._domainkey.notify` TXT, `rsend.notify` CNAME, `send.notify` CNAME (`forge.rmta.net`)
@@ -35,7 +38,7 @@
 | `STAGE` | Production | plain_text (`production`) | Enforces live Stripe/Resend/origin gates |
 | `PAYMENTS_APPROVED` | Production | plain_text (`open` / `controlled`) | Server-side gate required alongside DB `mode` |
 | `AUTOMATION_READY` | Production | plain_text (`yes`) | Gate confirming cron maintenance is active |
-| `ADMIN_DIGEST` | Production | **Currently `plain_text` — migrate to `secret_text`** | SHA-256 verifier for `/api/manage` |
+| `ADMIN_DIGEST` | Production | `secret_text` (migrated Dec 21, 2026) | SHA-256 verifier for `/api/manage` |
 | `JOB_DIGEST` | Production | `secret_text` | SHA-256 verifier matching Worker `JOB_KEY` |
 | `STRIPE_KEY` | Both (separate) | `secret_text` | Restricted key (`rk_live_` prod / `rk_test_` or `sk_test_` preview) |
 | `WEBHOOK_SECRET` | Both (separate) | `secret_text` | Stripe endpoint HMAC signing secret |
@@ -43,11 +46,13 @@
 | `MAIL_FROM` | Both | plain_text (`orders@notify.nevared.com`) | Verified Resend sending address |
 | `MAIL_KEY` | Both (separate) | `secret_text` | Sending-only Resend key for `notify.nevared.com` |
 | `TEST_INBOX` | Preview only | `secret_text` | Single allowed recipient for staging tests (must be absent in prod) |
-| `REVIEW_DIGEST` / `PREVIEW_ADMIN_DIGEST` | Preview (recommended) | `secret_text` | Overrides fallback hashes in `commerce/staging.js` (currently unset!) |
+| `REVIEW_DIGEST` / `PREVIEW_ADMIN_DIGEST` | Preview | `secret_text` (set Dec 21, 2026) | Overrides fallback hashes in `commerce/staging.js` |
+| `TURNSTILE_SECRET` | Both | `secret_text` (set Dec 21, 2026) | Server-side Siteverify secret for `/api/request` |
+| `TURNSTILE_SITEKEY` / `TURNSTILE_HOSTNAMES` | Both | `plain_text` (set Dec 21, 2026) | Public sitekey + strict expected-hostname allowlist |
 | `CONTROLLED_ORDER` / `CONTROLLED_EMAIL` | Production (optional) | `secret_text` | Allowlist for `controlled` single-order launch testing |
 | `JOB_KEY` / `ORIGIN` | Maintenance Worker | `secret_text` / `plain_text` | Worker bearer key + target origin (`https://nevared.com`) |
 
-Optional future env vars supported after audit fixes: `OWNER_EMAIL` (defaults to `cristian@nevared.com`), `TURNSTILE_SECRET` (pending owner Turnstile setup).
+Optional future env var supported: `OWNER_EMAIL` (defaults to `cristian@nevared.com`).
 
 ## Stripe
 

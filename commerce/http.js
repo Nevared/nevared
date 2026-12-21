@@ -261,6 +261,9 @@ export async function handle(
       result = {
         mode: c.mode,
         staging: !production,
+        ...(env.TURNSTILE_SECRET && env.TURNSTILE_SITEKEY && !local
+          ? { turnstileSiteKey: env.TURNSTILE_SITEKEY }
+          : {}),
         batches: Object.entries(c.batches)
           .filter(
             ([id, b]) =>
@@ -277,7 +280,60 @@ export async function handle(
             end: b.enabled ? b.end : "",
           })),
       };
-    } else if (route === "request") result = await api.request(data);
+    } else if (route === "request") {
+      if (env.TURNSTILE_SECRET && !local) {
+        const expectedHostnames = new Set(
+          (env.TURNSTILE_HOSTNAMES || (production ? "nevared.com" : ""))
+            .split(",")
+            .map((h) => h.trim())
+            .filter(Boolean),
+        );
+        const token = data.turnstileToken;
+        delete data.turnstileToken;
+        if (
+          typeof token !== "string" ||
+          !token ||
+          token.length > 2048 ||
+          !expectedHostnames.size
+        )
+          return json({ error: "Please complete the verification check." }, 403);
+        let verifyRes;
+        try {
+          const r = await fetch(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              signal: AbortSignal.timeout(10000),
+              body: new URLSearchParams({
+                secret: env.TURNSTILE_SECRET,
+                response: token,
+                remoteip: req.headers.get("cf-connecting-ip") || "",
+              }),
+            },
+          );
+          if (!r.ok) throw Error("siteverify");
+          verifyRes = await r.json();
+        } catch {
+          return json(
+            { error: "Verification service unavailable. Please retry." },
+            403,
+          );
+        }
+        if (
+          verifyRes.success !== true ||
+          verifyRes.action !== "request" ||
+          !expectedHostnames.has(verifyRes.hostname)
+        )
+          return json(
+            { error: "Verification failed. Please retry the check." },
+            403,
+          );
+      } else {
+        delete data.turnstileToken;
+      }
+      result = await api.request(data);
+    }
     else if (route === "customer") result = await api.customer(data);
     else if (route === "checkout")
       result = await api.checkout(data.key, data.version, data.agree);

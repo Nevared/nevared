@@ -23,15 +23,26 @@ const day = 86400000;
 export function insights(sql) {
   const start = () => Math.floor(Date.now() / day) - 29;
   async function count(body) {
-    if (Object.keys(body).length !== 1 || !signals.has(body.type)) return false;
+    const list =
+      Object.keys(body).length === 1 && Array.isArray(body.types)
+        ? body.types
+        : Object.keys(body).length === 1 && typeof body.type === "string"
+          ? [body.type]
+          : null;
+    if (!list || list.length < 1 || list.length > 5) return false;
+    const unique = [...new Set(list)];
+    if (!unique.every((t) => signals.has(t))) return false;
     const today = Math.floor(Date.now() / day);
-    const row = await sql(
-      "INSERT INTO activity(day,type,hits) VALUES(?,?,1) ON CONFLICT(day,type) DO UPDATE SET hits=hits+1 RETURNING hits",
-      today,
-      body.type,
-    ).first();
-    if (row.hits === 1)
-      await sql("DELETE FROM activity WHERE day<?", start()).run();
+    let prune = false;
+    for (const type of unique) {
+      const row = await sql(
+        "INSERT INTO activity(day,type,hits) VALUES(?,?,1) ON CONFLICT(day,type) DO UPDATE SET hits=hits+1 RETURNING hits",
+        today,
+        type,
+      ).first();
+      if (row.hits === 1) prune = true;
+    }
+    if (prune) await sql("DELETE FROM activity WHERE day<?", start()).run();
     return true;
   }
   async function report() {

@@ -896,17 +896,33 @@ if (quantity) {
 }
 
 if (!/^\/(manage|tracking|checkout|quote)(?:\/|$)/.test(location.pathname)) {
-  stat("page_view");
-  stat(matchMedia("(max-width: 760px)").matches ? "phone" : "desktop");
   const from = document.referrer ? new URL(document.referrer).hostname : "";
-  if (params.has("utm_campaign")) stat("campaign");
-  else if (!from) stat("direct");
-  else if (from !== location.hostname)
-    stat(
-      /(^|\.)(google|bing|duckduckgo|yahoo)\./.test(from)
-        ? "search"
-        : /(^|\.)(facebook|instagram|tiktok|youtube|linkedin)\./.test(from)
-          ? "social"
-          : "referral",
-    );
+  const source = params.has("utm_campaign")
+    ? "campaign"
+    : !from
+      ? "direct"
+      : from === location.hostname
+        ? null
+        : /(^|\.)(google|bing|duckduckgo|yahoo)\./.test(from)
+          ? "search"
+          : /(^|\.)(facebook|instagram|tiktok|youtube|linkedin)\./.test(from)
+            ? "social"
+            : "referral";
+  const batch = [
+    "page_view",
+    matchMedia("(max-width: 760px)").matches ? "phone" : "desktop",
+    ...(source ? [source] : []),
+  ];
+  if (!(navigator.globalPrivacyControl || navigator.doNotTrack === "1")) {
+    fetch("/api/activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ types: batch }),
+      credentials: "same-origin",
+      referrerPolicy: "no-referrer",
+      keepalive: true,
+    }).catch(() => {});
+  }
+  for (const type of batch)
+    window.dispatchEvent(new CustomEvent("nevared:event", { detail: { type } }));
 }

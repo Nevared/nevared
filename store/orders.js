@@ -71,12 +71,42 @@ export async function start({
       update();
     }
     let purchase = null;
+    let turnstileWidget = null;
+    let turnstileToken = "";
+    const mountTurnstile = (sitekey) => {
+      if (!sitekey) return;
+      const host = document.createElement("div");
+      host.className = "turnstileBox";
+      button.before(host);
+      const render = () => {
+        if (!window.turnstile || turnstileWidget !== null) return;
+        turnstileWidget = window.turnstile.render(host, {
+          sitekey,
+          action: "request",
+          theme: "dark",
+          callback: (token) => (turnstileToken = token),
+          "expired-callback": () => (turnstileToken = ""),
+          "error-callback": () => (turnstileToken = ""),
+        });
+      };
+      if (window.turnstile) render();
+      else {
+        const script = document.createElement("script");
+        script.src =
+          "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.onload = render;
+        document.head.append(script);
+      }
+    };
     const info = document.createElement("p");
     info.className = "note";
     form.prepend(info);
     button.disabled = true;
     try {
       const c = await api("catalog");
+      if (c.turnstileSiteKey) mountTurnstile(c.turnstileSiteKey);
       if (c.staging)
         info.textContent =
           "Private preview · Simulated requests only. Please omit personal details.";
@@ -338,7 +368,11 @@ export async function start({
           sessionStorage.getItem(pending) ||
           hex(crypto.getRandomValues(new Uint8Array(24)));
         sessionStorage.setItem(pending, nonce);
-        const res = await api("request", { ...payload, nonce });
+        const res = await api("request", {
+          ...payload,
+          nonce,
+          ...(turnstileWidget !== null ? { turnstileToken } : {}),
+        });
         if (payload.purchase === "card") {
           sessionStorage.setItem("order-key", res.key);
           msg.textContent = "Opening secure checkout…";
@@ -390,6 +424,13 @@ export async function start({
       } catch (e) {
         msg.textContent = e.message;
         button.disabled = false;
+      } finally {
+        if (turnstileWidget !== null && window.turnstile) {
+          turnstileToken = "";
+          try {
+            window.turnstile.reset(turnstileWidget);
+          } catch {}
+        }
       }
     };
   }
