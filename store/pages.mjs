@@ -1,3 +1,4 @@
+import { groundStates } from "./catalog.js";
 import {
   cardImage,
   flagship,
@@ -57,7 +58,7 @@ const links = {
     terms: "Terms and conditions",
     privacy: "Privacy",
     shipping: "Shipping",
-    preorders: "Preorder agreement",
+    preorders: "Purchase agreement",
     refunds: "Refunds and cancellations",
     agreement: "Software agreement",
     earnings: "Earnings disclosure",
@@ -93,10 +94,23 @@ const footer = `<footer><div class="wrap"><div class="links"><div>${logo}<p>Powe
   )}</div><div class="line low"><small>© 2026 NevaRed</small><a href="#top">Back to top ↑</a></div></div></footer>`;
 const header = `<a class="skip" href="#main">Skip to content</a><header id="top"><div class="wrap bar">${logo}<nav id="navigation"><a href="/stations/">Stations</a><a href="/pricing/">Pricing</a><a href="/accessories/">Accessories</a><a href="/software/">Software</a><a href="/calculator/">Calculator</a><a href="/support/">Support</a></nav><div class="tools"><a href="/cart/" class="cartlink">${bag} Cart <span id="basket">0</span></a><button aria-label="Open navigation" aria-controls="navigation" aria-expanded="false" id="menu">${icon("M2 6h20M2 12h20M2 18h20")}</button></div></div></header>`;
 export const pages = {};
+export const discoverable = (path) =>
+  ![
+    "manage",
+    "tracking",
+    "checkout",
+    "quote",
+    "cart",
+    "marketplace",
+    "preorder",
+    "demo",
+  ].includes(path);
 function page(path, title, desc, body, product) {
   const descriptions = {
+    agreement:
+      "Review rental software activation, plan fees, merchant approval, support and data responsibilities for your NevaRed station.",
     shipping:
-      "Review shipping eligibility, dispatch windows, transit time and delivery requirements for NevaRed equipment preorders.",
+      "Review shipping eligibility, dispatch windows, transit time and delivery requirements for NevaRed equipment orders.",
     bulk: "Request a quote for multiple stations, including model selection, configuration and shipping to your ZIP code.",
     support:
       "Contact NevaRed for station setup, replacement parts, warranty claims and existing order support.",
@@ -115,14 +129,44 @@ function page(path, title, desc, body, product) {
         "-1280.webp");
   const offers =
     product?.slots === 8
-      ? Object.values(config.plans).flatMap((plan) =>
+      ? Object.entries(config.plans).flatMap(([id, plan]) =>
           Object.entries(plan.totals).map(([qty, total]) => ({
             "@type": "Offer",
             name:
               plan.name + " · " + qty + " station" + (qty === "1" ? "" : "s"),
             price: total,
             priceCurrency: "USD",
-            url: "https://nevared.com/pricing/?qty=" + qty,
+            url:
+              "https://nevared.com/pricing/?qty=" +
+              qty +
+              "&plan=" +
+              id +
+              "#" +
+              id,
+            availability: "https://schema.org/OnlineOnly",
+            itemCondition: "https://schema.org/NewCondition",
+            seller: { "@type": "Organization", name: "NevaRed" },
+            hasMerchantReturnPolicy: {
+              "@type": "MerchantReturnPolicy",
+              applicableCountry: "US",
+              returnPolicyCategory:
+                "https://schema.org/MerchantReturnNotPermitted",
+              merchantReturnLink: "https://nevared.com/refunds/",
+            },
+            shippingDetails: {
+              "@type": "OfferShippingDetails",
+              shippingRate: {
+                "@type": "MonetaryAmount",
+                value: 0,
+                currency: "USD",
+              },
+              shippingDestination: {
+                "@type": "DefinedRegion",
+                addressCountry: "US",
+                addressRegion: groundStates,
+              },
+            },
+
             description:
               plan.commission +
               "% of gross rental revenue. Processing is separate. Free standard shipping on eligible NevaRed 8 orders.",
@@ -166,7 +210,7 @@ function page(path, title, desc, body, product) {
         };
   const meta = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...schema })}</script>`;
   pages[path] =
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | NevaRed</title><meta name="description" content="${desc}"><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/studio/bolt.svg">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:title" content="${title} | NevaRed"><meta property="og:description" content="${desc}"><meta property="og:image" content="${photo}"><meta property="og:url" content="${url}"><meta property="og:type" content="website">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | NevaRed</title><meta name="description" content="${desc}"><meta name="robots" content="${discoverable(path) ? "index,follow,max-image-preview:large" : "noindex,nofollow"}"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/studio/bolt.svg">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:title" content="${title} | NevaRed"><meta property="og:description" content="${desc}"><meta property="og:image" content="${photo}"><meta property="og:url" content="${url}"><meta property="og:type" content="website">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
 }
 const stationLink = (s) => "/stations/" + s + "/";
 const cards = (list, cols = 3) =>
@@ -202,7 +246,7 @@ const comparison = `<div class="comparePlans" id="plans">
 <div class="planGrid" aria-live="polite">${Object.entries(plans)
   .map(
     ([id, p]) => `
-<article class="planCard" data-plan="${id}"><div class="line"><h3>${p.name}</h3><span class="tag">${p.commission}% commission</span></div>
+<article class="planCard" id="${id}" data-plan="${id}"><div class="line"><h3>${p.name}</h3><span class="tag">${p.commission}% commission</span></div>
 <p>${id === "starter" ? "Start with less upfront investment." : "Keep more from each rental."}</p>
 <small data-count>Total for 1 station</small><strong data-price>${money(p.totals[1])}</strong>
 <div class="line"><span>Per station</span><b data-unit>${money(p.totals[1])}</b></div>
@@ -210,7 +254,7 @@ const comparison = `<div class="comparePlans" id="plans">
 ${btn("/quote/?plan=" + id + "&qty=1", "Buy Now", id === "standard")}</article>`,
   )
   .join("")}</div>
-<p class="note">Free standard shipping on 1, 3, 5 or 10 NevaRed 8 stations in the contiguous US. Florida sales tax is confirmed before payment. Savings compare the bundle with individual purchases on the same plan. Commission applies to gross rental revenue. Payment processing is separate. <a href="/agreement/">Service terms</a></p></div>`;
+<p class="note">Free standard shipping on 1, 3, 5 or 10 NevaRed 8 stations in the contiguous US. Florida sales tax is calculated at checkout. Savings compare the bundle with individual purchases on the same plan. Commission applies to gross rental revenue. Payment processing is separate. <a href="/agreement/">Service terms</a></p></div>`;
 const bundles = `<div class="bundleRows"><div><b>Stations</b><b>Starter</b><b>Standard</b></div>${quantities
   .map(
     (n) =>
@@ -236,8 +280,10 @@ page(
     head(
       "NevaRed 8 · Pricing",
       "Choose your plan.",
-      "Same eight-slot station. Choose the upfront cost and rental commission that work for your business.",
-    ) + comparison,
+      "Both plans include eight power banks, a reader, a US adapter, activated software and a one-year limited hardware warranty.",
+    ) +
+      '<h2 class="srOnly">Compare rental plans</h2>' +
+      comparison,
   ) +
     customOptions +
     block(upgradeInfo) +
@@ -272,7 +318,7 @@ const questions = [
   ],
   [
     "Do I need to pay to request a quote?",
-    'No. Use your ZIP code to <a href="/quote/?qty=20">request a custom quote</a>. Eligible NevaRed 8 orders can go straight to checkout. Florida orders get a tax review first. Financing is not available yet.',
+    'No. Use your ZIP code to <a href="/quote/?qty=20">request a custom quote</a>. Eligible NevaRed 8 orders can go straight to checkout. Florida sales tax is calculated at checkout. Financing is not available yet.',
   ],
   [
     "What do I own?",
@@ -293,7 +339,7 @@ const questions = [
   ],
   [
     "How does warranty support work?",
-    'Ask for the written coverage for your station, power banks and reader before ordering. For help, send the order number and issue through <a href="/support/">support</a>.',
+    'NevaRed repairs or replaces covered hardware for one year from delivery. You pay warranty shipping. See the <a href="/warranty/">coverage and exclusions</a>. For help, send the order number and issue through <a href="/support/">support</a>.',
   ],
   [
     "Will any power bank fit?",
@@ -309,10 +355,10 @@ const closing = block(
   `<div class="cta"><div><div class="kicker">Find your fit</div><h2>Ready for your first station?</h2></div>${btn("/pricing/", "Choose your plan")}</div>`,
 );
 const support =
-  'Written terms depend on the confirmed kit. Ask about parts, freight, battery and reader coverage before purchase. <a href="/warranty/">See warranty information</a>.';
+  'Your hardware is covered for one year from delivery for faults from normal use, including ordinary wear. You pay warranty shipping. <a href="/warranty/">See warranty information</a>.';
 const hero = `<section class="hero"><div class="wrap heroGrid"><div class="pitch"><div class="kicker"><i></i> NevaRed 8 · Power bank rentals</div><h1>Your station.<br><em>Your business.</em></h1><p>Give guests power on the go with an eight-slot rental station you own.</p>
 <div class="heroPrice"><strong>From ${money(plans.starter.totals[1])}</strong></div>
-<div class="actions">${btn("/pricing/", "Compare Plans")}<a class="plain" href="#rental-demo">${icon("M8 5v14l11-7z")} Watch Demo</a></div>
+<div class="actions">${btn("/pricing/", "Buy Now")}<a class="plain" href="#rental-demo">${icon("M8 5v14l11-7z")} Watch Demo</a></div>
 </div>
 ${flagship}</div></section>`;
 const trio = (rows) =>
@@ -320,7 +366,7 @@ const trio = (rows) =>
 page(
   "",
   "Power bank rental stations for your venue",
-  "Compare power bank rental stations for cafés, hotels and venues. Explore pricing, estimate revenue and request a US shipping quote.",
+  "Buy portable power bank rental stations for US venues. Compare plans, estimate rental revenue and explore the NevaRed 8 with eight power banks and a reader.",
   hero +
     block(
       walkthrough.replace(
@@ -332,7 +378,7 @@ page(
     block(topic("Revenue calculator", "Run your numbers.") + calc) +
     block(topic("NevaRed 8 pricing", "Choose your plan.") + comparison) +
     block(
-      `<div class="split feature"><div>${topic("What’s included", "Inside the NevaRed 8.")}<div class="flow"><p>One countertop station with eight docks and a 10.1″ touchscreen. The reference kit shows eight 6,000 mAh power banks with built-in cables.</p><p>Your quote confirms pack count, reader, power supply and service availability.</p>${btn("/stations/8/", "See specifications", true)}</div></div><div class="studio">${cardImage("bank", "NevaRed power bank with integrated charging cables", 2)}</div></div>`,
+      `<div class="split feature"><div>${topic("What’s included", "Inside the NevaRed 8.")}<div class="flow"><p>One countertop station with eight docks and a 10.1″ touchscreen. Your kit includes eight power banks, a payment reader and a US power adapter.</p><p>Rental software comes activated. A <a href="/warranty/">one-year limited warranty</a> covers normal use. You pay shipping on warranty claims.</p>${btn("/stations/8/", "See specifications", true)}</div></div><div class="studio">${cardImage("bank", "NevaRed power bank with integrated charging cables", 2)}</div></div>`,
     ) +
     block(
       topic("How it works", "From counter to first rental.") +
@@ -343,11 +389,11 @@ page(
           ],
           [
             "Confirm the kit",
-            "Review the equipment, connectivity, payment setup and shipping quote before committing.",
+            "Check the equipment, connectivity and payment setup for your location.",
           ],
           [
             "Prepare to rent",
-            "Once service is confirmed, set rates and test pickup, charging and returns before opening to guests.",
+            "Set your rental rates and test pickup, charging and returns before opening to guests.",
           ],
         ]),
     ) +
@@ -364,7 +410,7 @@ page(
             "Start with a lower equipment price or reduce commission on individual stations later.",
           ],
           [
-            "A clear quote",
+            "Clear pricing",
             "Review your exact kit, freight, tax and coverage before paying.",
           ],
         ]),
@@ -403,7 +449,7 @@ page(
     head(
       "Station store",
       "Choose your capacity.",
-      "Compare 8 to 48 slots. NevaRed 8 has preorder pricing. Larger stations require a configuration quote. " +
+      "Compare 8 to 48 slots. Buy the NevaRed 8 online. Larger stations require a configuration quote. " +
         shippingNotice,
     ) +
       `<div class="lineup"><h2>Countertop stations</h2>${cards(
@@ -413,7 +459,7 @@ page(
         stations.filter((s) => s.slots >= 32),
         2,
       )}</div>` +
-      `<h2>Compare stations</h2><table class="specTable"><thead><tr><th>Model</th><th>Format</th><th>Price</th></tr></thead><tbody>${stations.map(({ slots: s, preorder }) => `<tr><th scope="row"><a href="/stations/${s}/">${s} slots</a></th><td>${details[s][0]}<small>${s >= 32 ? "43″ portrait" : "10.1″ touchscreen"}</small></td><td>${s === 8 ? "From " : ""}${money(preorder)}<small>${s > 8 ? "Estimate · Quote required" : "Preorder"}</small></td></tr>`).join("")}</tbody></table><div class="actions">${btn("/pricing/", "Compare NevaRed 8 plans")}</div>`,
+      `<h2>Compare stations</h2><table class="specTable"><thead><tr><th>Model</th><th>Format</th><th>Price</th></tr></thead><tbody>${stations.map(({ slots: s, preorder }) => `<tr><th scope="row"><a href="/stations/${s}/">${s} slots</a></th><td>${details[s][0]}<small>${s >= 32 ? "43″ portrait" : "10.1″ touchscreen"}</small></td><td>${s === 8 ? "From " : ""}${money(preorder)}<small>${s > 8 ? "Estimate · Quote required" : "Buy Now"}</small></td></tr>`).join("")}</tbody></table><div class="actions">${btn("/pricing/", "Compare NevaRed 8 plans")}</div>`,
   ),
 );
 
@@ -447,16 +493,16 @@ for (let { slots: s, preorder } of stations) {
     "",
     ...specs.map(([k, v]) => k + "   •   " + v),
     "",
-    pack || "Pack count and capacity depend on the confirmed kit.",
+    pack || s + " power banks included.",
     s === 8
       ? fee
       : config.softwarePercent +
         "% of gross rental revenue. Payment processing is separate.",
-    "Reader, connectors, power supply, service and warranty are confirmed in writing per configuration.",
-    "Preorders ship in up to 2 months from payment, plus transit.",
-    "Verify local connectivity, clearance and power before installation. Operator service is not yet confirmed.",
+    "Payment reader, US power adapter and activated rental software included. One-year limited hardware warranty from delivery. Customer pays warranty shipping.",
+    "Orders ship in up to 2 months from payment, plus transit.",
+    "Verify local connectivity, clearance and power before installation. Merchant approval is separate.",
     "",
-    "Reference only. Request a written configuration and freight review before ordering.",
+    "Warranty and exclusions at https://nevared.com/warranty/",
     "https://nevared.com/stations/" + s + "/",
     contact.email + "   •   " + contact.phone,
   ].join("\r\n");
@@ -464,12 +510,12 @@ for (let { slots: s, preorder } of stations) {
     "stations/" + s,
     name + " · " + s + "-slot power bank station",
     copy,
-    block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p class="productIntro">${copy}</p><div class="price">${s === 8 ? "<span id=selectedCost>" + money(preorder) + "</span>" : money(preorder)} <small>${main ? "Preorder price" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
+    block(`<a class="crumb" href="/stations/">← All stations</a><div class="split product">${gallery(s, name, s === 8 ? ["Angled view with card examples", "Front view", "Reader without cards"] : s >= 32 ? ["Kiosk angle", "Kiosk alternate angle"] : ["Angled view", "Front view", "Alternate configuration"])}<div><div class="kicker">${category} · ${s} slots</div><h1>${name}</h1><p class="productIntro">${copy}</p><div class="price">${s === 8 ? "<span id=selectedCost>" + money(preorder) + "</span>" : money(preorder)} <small>${main ? "Made to order" : "Preliminary · Quote required"}</small></div><div class="pair"><span>${s} docks</span><span>${screen.split(" ·")[0]}</span></div>
 ${s === 8 ? '<a href="/pricing/">Compare plans and bundles →</a>' : ""}${quantity(s, main ? "Add to cart" : "Request a quote")}${s === 8 ? '<a class="btn" id="productBuy" href="/quote/?plan=starter&qty=1">Buy Now</a>' : ""}<p class="note">${main ? "Free standard shipping on eligible bundles in the contiguous US." : "Select a quantity for a configuration and freight review."} ${shippingNotice}</p>
 </div></div>`) +
-      block(`<div class="split"><div>${topic("Reference configuration", "What’s included")}<p>One ${name} station. ${pack || "The number and capacity of included packs require written confirmation."}</p><dl class="specList">${specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="actions">${btn("/downloads/nevared-" + s + ".pdf", "Specification sheet (PDF)", true)}<a href="/stations/${s}/nevared-${s}.txt" download>Text version ↓</a></div></div>
-<div class="flow"><h3>Options and replacements</h3><p>Confirm the adapter, US plug, reader and stand on your quote. <a href="/accessories/">Replacement packs</a> are quoted separately by dock and cable revision. Confirm availability before ordering.</p>
-<h3>Payments and software</h3><p>${s === 8 ? `Starter · ${plans.starter.commission}% or Standard · ${plans.standard.commission}% of gross rental revenue.` : `${config.softwarePercent}% of gross rental revenue.`} Processing is separate. The reader shown is illustrative. Unattended acceptance, network and <a href="/software/">Operator</a> integration need confirmation.</p>
+      block(`<div class="split"><div>${topic("Your station", "What’s included")}<p>One ${name} station. ${pack || s + " power banks included."} Every station comes with a payment reader, a US power adapter and activated rental software.</p><dl class="specList">${specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="actions">${btn("/downloads/nevared-" + s + ".pdf", "Specification sheet (PDF)", true)}<a href="/stations/${s}/nevared-${s}.txt" download>Text version ↓</a></div></div>
+<div class="flow"><h3>Options and replacements</h3><p>Ask about a stand or extra power banks for your location. <a href="/accessories/">Replacement packs</a> are quoted separately by dock and cable revision. Confirm availability before ordering.</p>
+<h3>Payments and software</h3><p>${s === 8 ? `Starter · ${plans.starter.commission}% or Standard · ${plans.standard.commission}% of gross rental revenue.` : `${config.softwarePercent}% of gross rental revenue.`} Processing is separate. Reader model may vary. Merchant approval and a compatible network are required. <a href="/software/">Preview the software</a>.</p>
 <h3>Setup and shipping</h3><p>${s >= 32 ? "Review floor loading, anchoring and access with an installer." : "Allow space to reach the screen and remove packs."} <a href="/setup/">Review setup</a> or <a href="/support/">ask for assistance</a>. ${shipping} ${shippingNotice}</p>
 <h3>Warranty and support</h3><p>${support}</p>${btn("/quote/?model=" + s, "Get a free quote")}</div></div>`) +
       block(
@@ -489,7 +535,7 @@ page(
     head(
       "Accessories",
       "Find compatible parts.",
-      "Reader hardware, stands and spare packs are optional unless listed in your kit. Choose a pack size or send your station model for a compatibility check. We quote accessories individually. " +
+      "Each station includes a payment reader and one power bank per dock. Stands and spare packs are available separately. Choose a pack size or send your station model for a compatibility check. We quote accessories individually. " +
         shippingNotice,
     ) +
       `<div class="cards c3">${Object.entries(extras)
@@ -562,7 +608,7 @@ const guest =
   input("email", "Email", "email", 190, 'autocomplete="email"');
 const form = (id, fields, cta) =>
   `<form class="panel stack" method="post" id="${id}">${fields}<button class="btn" disabled>${cta} ${arrow}</button><div role="status"></div></form>`;
-const terms = `<label class="consent"><input type="checkbox" required name="agree"> <span>I’ve read the <a href="/terms/">terms and conditions</a>, <a href="/preorders/">preorder agreement</a>, <a href="/refunds/">cancellation policy</a>, <a href="/privacy/">privacy notice</a> and <a href="/agreement/">software fees</a>. <span data-action-copy>This request is free.</span></span></label>`;
+const terms = `<label class="consent"><input type="checkbox" required name="agree"> <span>I’ve read the <a href="/terms/">terms and conditions</a>, <a href="/warranty/">limited warranty</a>, <a href="/preorders/">purchase agreement</a>, <a href="/refunds/">cancellation policy</a>, <a href="/privacy/">privacy notice</a> and <a href="/agreement/">software fees</a>. <span data-action-copy>Check your total before continuing.</span></span></label>`;
 page(
   "entrepreneurs",
   "For entrepreneurs · Starting a rental business",
@@ -626,10 +672,10 @@ page(
   "quote",
   "Order your station",
   "Buy a NevaRed 8 with free standard shipping in the contiguous US or request a custom equipment quote.",
-  block(`<div class="split buyLayout"><div>${head("Equipment · Free quote", "Request a quote.", "No payment or reservation. Start with your ZIP code and add a delivery address later for exact shipping and tax.")}<img class="checkoutPhoto" src="/studio/8-hero-480.webp" alt="NevaRed 8 charging station"><div class="flow"><h3 id="quoteEstimate" aria-live="polite"></h3><p id="quoteFee">${fee}</p><small>${shippingNotice}</small></div></div>
-${form("order", `<div class="orderPick"><label>Station model<select name="model">${choices()}</select></label>` + planSelect() + field("qty", "Quantity", 1, 1, 999) + "</div>" + guest + zip + notes + `<div hidden>${batchField}</div>` + terms, "Request my free quote")}</div>`),
+  block(`<div class="split buyLayout"><div>${head("NevaRed", "Your order", "Checking your selection…")}<img class="checkoutPhoto" src="/studio/8-hero-480.webp" alt="NevaRed 8 charging station"><div class="flow"><h2 id="quoteEstimate" aria-live="polite"></h2><p id="quoteFee">${fee}</p><small>${shippingNotice}</small></div></div>
+${form("order", `<div class="orderPick"><label>Station model<select name="model">${choices()}</select></label>` + planSelect() + field("qty", "Quantity", 1, 1, 999) + "</div>" + guest + zip + notes + `<div hidden>${batchField}</div>` + terms, "Continue")}</div>`),
 );
-const cart = `<div id="cart"></div><div id="cartActions" class="actions">${btn("/checkout/", "Request a free quote")}${btn("/stations/", "Keep shopping", true)}<button class="plain" id="share">Copy cart link</button></div>`;
+const cart = `<div id="cart"></div><div id="cartActions" class="actions">${btn("/checkout/", "Checkout")}${btn("/stations/", "Keep shopping", true)}<button class="plain" id="share">Copy cart link</button></div>`;
 page(
   "cart",
   "Your cart",
@@ -653,11 +699,10 @@ page(
   block(
     head(
       "Your selection",
-      "Request a free quote",
-      "No payment or reservation. Add the full address later for exact shipping. " +
-        shippingNotice,
+      "Your order",
+      "Checking your selection… " + shippingNotice,
     ) +
-      `<div class="split buyLayout"><div><div id="cart"></div><p id="cartFee">${fee}</p><div id="mode"></div></div>${form("order", guest + zip + notes + `<div data-dispatch hidden>${batchField}</div>` + terms, "Request a quote")}</div>`,
+      `<div class="split buyLayout"><div><div id="cart"></div><p id="cartFee">${fee}</p><div id="mode"></div></div>${form("order", guest + zip + notes + `<div data-dispatch hidden>${batchField}</div>` + terms, "Continue")}</div>`,
   ),
 );
 for (const [route, h, desc] of [
@@ -815,7 +860,7 @@ for (const [group, routes] of Object.entries(groups)) {
         `<a class="crumb" href="/policies/">← All policies and agreements</a>
         <div class="policyLayout">
           <article class="article">
-            ${head(["preorders", "privacy"].includes(route) ? "NevaRed · Updated December 20, 2026" : "NevaRed · Updated December 19, 2026", title, summary)}
+            ${head(["terms", "warranty", "agreement", "refunds", "shipping", "preorders", "privacy"].includes(route) ? "NevaRed · Updated December 20, 2026" : "NevaRed · Updated December 19, 2026", title, summary)}
             ${sections.map(([heading, detail]) => `<h2>${heading}</h2><p>${detail}</p>`).join("")}
             <h2>Contact NevaRed</h2><div class="direct">${direct}</div><p><a href="/quote/">Free equipment quote</a> · <a href="/upgrade/">Upgrade a station</a></p>
           </article>

@@ -4,7 +4,7 @@ export const details = {
     "A versatile starting point for a busy bar or hotel desk. Two banks of four docks keep rentals and returns within easy reach.",
     "238 × 220 mm footprint. Confirm height and loaded weight for your reader.",
     "12 V, 5 A max",
-    "Eight 6,000 mAh packs in the reference kit. Confirm the revision before ordering replacements.",
+    "Eight power banks included. Reference capacity is 6,000 mAh per bank. Confirm the revision before ordering replacements.",
   ],
   4: [
     "Compact",
@@ -18,7 +18,7 @@ export const details = {
     "A raised touchscreen and six rows of two docks give restaurant hosts more batteries for overlapping dinner reservations.",
     "238 × 220 × 308 mm. Loaded weight pending confirmation.",
     "12 V, 5 A max",
-    "One configuration includes twelve 6,000 mAh packs. Confirm the pack model and bundle on your quote.",
+    "Twelve power banks included. Confirm the exact battery revision on your quote.",
   ],
   16: [
     "High capacity",
@@ -54,7 +54,7 @@ export const extras = {
   reader: "Payment hardware",
   custom: "Custom configuration",
 };
-export const policies = "2026-12-20-direct";
+export const policies = "2026-12-20-buy";
 export const groundStates =
   "AL AR AZ CA CO CT DC DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(
     " ",
@@ -84,9 +84,9 @@ export function deliveryRoute(config, { country, state, street, city, zip }) {
   )
     return "quote";
   if (/^(00[6789]|09|340|96[2-9]|99[5-9]|000)/.test(zip)) return "quote";
-  // A Florida ZIP with a different state must never skip review.
+  // Reject state changes that would skip Florida tax.
   if ((state === "FL") !== /^3[234]/.test(zip)) return "mismatch";
-  return config.shipping.manualTaxStates?.includes(state) ? "tax" : "card";
+  return "card";
 }
 
 export const contact = {

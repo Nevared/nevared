@@ -1,3 +1,5 @@
+import { insights } from "./insights.js";
+import { calculateTax } from "../store/tax.js";
 import { initialize } from "./storage.js";
 import { random, hash, gateway, verify } from "./providers.js";
 import {
@@ -179,6 +181,38 @@ export async function engine(env, origin, provider = gateway(env)) {
       Date.now(),
     );
   }
+  const ownerMail = live && queueMail && origin === "https://nevared.com";
+  // Only fixed labels and non-sensitive internal references go to the owner.
+  function alertOwner(label, o) {
+    const id =
+      "mp" + Date.now().toString(16).padStart(12, "0") + random().slice(0, 34);
+    const ref = o?.id || "Operations";
+    return sql(
+      "INSERT INTO outbox(id,recipient,subject,body,due) VALUES(?,?,?,?,?)",
+      id,
+      "cristian@nevared.com",
+      "NevaRed owner · " + label + " · " + ref,
+      label +
+        " · " +
+        ref +
+        (o?.total ? "\nOrder total " + amounts(o.total) : "") +
+        (o?.end ? "\nShip by " + o.end : "") +
+        "\nOpen https://nevared.com/manage/ to review.",
+      Date.now(),
+    );
+  }
+  async function dailyAlert(label, o) {
+    const id = "alert-" + date() + "-" + label + "-" + (o?.id || "");
+    if (await sql("SELECT 1 FROM events WHERE id=?", id).first()) return;
+    try {
+      await commit([
+        sql("INSERT INTO events VALUES(?,?)", id, Date.now()),
+        alertOwner(label, o),
+      ]);
+    } catch (e) {
+      if (!(await sql("SELECT 1 FROM events WHERE id=?", id).first())) throw e;
+    }
+  }
   async function save(o, label, c, event) {
     o.history.push([Date.now(), label]);
     const batch = [
@@ -201,6 +235,13 @@ export async function engine(env, origin, provider = gateway(env)) {
       ].includes(label)
     )
       batch.push(notification(o, label));
+    if (
+      ownerMail &&
+      /^(Payment received|Payment failed|Payment reconciliation|Refund|Cancelled|Request cancelled|Delivery address received|Revised dispatch)/.test(
+        label,
+      )
+    )
+      batch.push(alertOwner(label, o));
     await commit(batch);
     return get(o.id);
   }
@@ -212,6 +253,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       id,
       bucket + 3,
     ).first();
+    if (route === "activity" && result.hits > 65) return false;
     check(
       result.hits <= (route === "request" ? 8 : 65),
       "Please wait one minute before trying again.",
@@ -251,7 +293,6 @@ export async function engine(env, origin, provider = gateway(env)) {
       if (route !== "quote") {
         o.freeGround = true;
         o.suggested = 0;
-        o.taxReview = route === "tax";
       }
     }
   }
@@ -392,23 +433,55 @@ export async function engine(env, origin, provider = gateway(env)) {
       if (data.purchase) {
         const item = bundle(config, data.cart, data.plan);
         check(
+          o.street &&
+            /\d/.test(o.street) &&
+            /[a-z]/i.test(o.street) &&
+            /[a-z]/i.test(o.city),
+          "Check the street number, street name and city.",
+        );
+        check(
           nonce &&
             item &&
             o.freeGround &&
             o.batch === "made-to-order" &&
             data.subtotal === item.total * 100 &&
-            data.purchase === (o.taxReview ? "tax" : "card"),
+            data.purchase === "card",
           "Check the address, plan and order total before continuing.",
           409,
         );
         o.shipping = 0;
-        if (!o.taxReview) {
+        {
+          const subtotal = item.total * 100;
+          const computed = calculateTax(
+            o.state,
+            o.zip,
+            data.county,
+            subtotal,
+            o.lines[0].qty,
+          );
+          check(
+            computed && (o.state !== "FL" || data.expectedTax === computed.tax),
+            "Check your delivery ZIP, county and tax total. Refresh the page if the rate has changed.",
+            409,
+          );
           o.direct = true;
-          o.tax = 0;
-          o.total = item.total * 100;
+          o.tax = computed.tax;
+          if (computed.county) {
+            o.county = computed.county;
+            o.taxDetail = computed;
+          }
+          o.total = subtotal + o.tax;
           o.batchRevision = c.batches[o.batch].revision;
           o.quoteTerms =
             o.lines[0].name +
+            " · Each station includes 8 power banks, payment reader, US power adapter, activated rental software and one-year limited hardware warranty. Customer pays warranty shipping." +
+            (o.county
+              ? " " +
+                o.county +
+                " County, FL · " +
+                computed.bps / 100 +
+                "% sales tax."
+              : "") +
             " · Free standard ground shipping · Ships within two months of payment, plus transit.";
           o.status = "quoted";
           check(
@@ -424,11 +497,9 @@ export async function engine(env, origin, provider = gateway(env)) {
     }
     const subject = o.direct
       ? "Checkout ready"
-      : o.taxReview
-        ? "Sales tax review requested"
-        : o.kind === "order"
-          ? "Quote requested"
-          : "Request received";
+      : o.kind === "order"
+        ? "Quote requested"
+        : "Request received";
     o.history.push([o.created, subject]);
     try {
       await commit([
@@ -440,6 +511,16 @@ export async function engine(env, origin, provider = gateway(env)) {
           o.created,
         ),
         ...(queueMail ? [notification(o, subject, key)] : []),
+        ...(ownerMail && !o.direct
+          ? [
+              alertOwner(
+                o.kind === "order"
+                  ? "New equipment quote"
+                  : "New " + o.kind + " request",
+                o,
+              ),
+            ]
+          : []),
       ]);
     } catch (e) {
       if (nonce) {
@@ -616,7 +697,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       check(
         !(
           o.country === "US" &&
-          config.shipping.manualTaxStates.includes(o.state) &&
+          config.shipping.taxStates.includes(o.state) &&
           o.batch === "made-to-order"
         ) || o.tax > 0,
         "Verify and enter the Florida sales tax before approving.",
@@ -956,6 +1037,31 @@ export async function engine(env, origin, provider = gateway(env)) {
     const item = event.data.object;
     if (
       [
+        "charge.dispute.created",
+        "charge.dispute.updated",
+        "charge.dispute.closed",
+        "payment_intent.payment_failed",
+      ].includes(event.type)
+    ) {
+      const ref = event.type.startsWith("charge.")
+        ? item.payment_intent
+        : item.id;
+      const record =
+        typeof ref === "string"
+          ? await sql(
+              "SELECT id FROM records WHERE json_extract(data,'$.intent')=?",
+              ref,
+            ).first()
+          : null;
+      if (ownerMail)
+        await commit([
+          sql("INSERT INTO events VALUES(?,?)", event.id, Date.now()),
+          alertOwner(event.type, record),
+        ]);
+      return;
+    }
+    if (
+      [
         "checkout.session.completed",
         "checkout.session.expired",
         "checkout.session.async_payment_succeeded",
@@ -1053,6 +1159,23 @@ export async function engine(env, origin, provider = gateway(env)) {
         o.version,
       ).run();
     }
+    if (ownerMail && !pausing) {
+      const due = (
+        await sql(
+          `SELECT id,json_extract(data,'$.end') AS end FROM records WHERE json_extract(data,'$.status') IN ('paid','delay') AND json_extract(data,'$.end')<=date('now','+7 days') AND NOT EXISTS(SELECT 1 FROM events WHERE events.id=?||records.id) ORDER BY end LIMIT 3`,
+          "alert-" + date() + "-Shipping deadline-",
+        ).all()
+      ).results;
+      for (const order of due) await dailyAlert("Shipping deadline", order);
+      if (errors.length) await dailyAlert("Reconciliation errors");
+      if (
+        await sql(
+          "SELECT 1 FROM outbox WHERE (tries>=8 OR (tries>=3 AND due<?)) AND subject NOT LIKE 'NevaRed owner%' LIMIT 1",
+          Date.now(),
+        ).first()
+      )
+        await dailyAlert("Delivery problems");
+    }
     if (env.MAIL_KEY && !pausing) await flush();
     return { errors };
   }
@@ -1075,6 +1198,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     };
   }
   return {
+    insights: insights(sql),
     limit,
     settings,
     request,

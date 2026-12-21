@@ -1,7 +1,13 @@
 import { studioAssets } from "./store/studio.mjs";
 import { deepStrictEqual } from "node:assert";
 import fs from "node:fs";
-import { pages, sheets, stations, listedAsset } from "./store/pages.mjs";
+import {
+  discoverable,
+  pages,
+  sheets,
+  stations,
+  listedAsset,
+} from "./store/pages.mjs";
 import config from "./pricing.json" with { type: "json" };
 const out = "dist/";
 fs.mkdirSync(out, { recursive: true });
@@ -66,6 +72,8 @@ for (const file of [
   "catalog.js",
   "demo.js",
   "orders.js",
+  "tax.js",
+  "fl-zips.js",
   "manage.js",
 ])
   copy("store/" + file, file);
@@ -91,7 +99,7 @@ fs.writeFileSync(
       plans: config.plans,
       shipping: {
         freeApproved: config.shipping.freeApproved,
-        manualTaxStates: config.shipping.manualTaxStates,
+        taxStates: config.shipping.taxStates,
       },
       upgrade: config.upgrade,
       stations: stations.map(({ future, ...item }) => item),
@@ -101,22 +109,15 @@ fs.writeFileSync(
       month,
     }),
 );
-fs.writeFileSync(out + "robots.txt", "User-agent: *\nDisallow: /\n");
+fs.writeFileSync(
+  out + "robots.txt",
+  "User-agent: *\nAllow: /\nSitemap: https://nevared.com/sitemap.xml\n",
+);
 fs.writeFileSync(
   out + "sitemap.xml",
   '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     Object.keys(pages)
-      .filter(
-        (k) =>
-          ![
-            "manage",
-            "tracking",
-            "checkout",
-            "cart",
-            "marketplace",
-            "preorder",
-          ].includes(k),
-      )
+      .filter(discoverable)
       .map(
         (k) =>
           "<url><loc>https://nevared.com/" +

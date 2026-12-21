@@ -67,6 +67,7 @@ def finish(path):
     c.showPage()
     c.save()
 for station in config["stations"]:
+    if station.get("listed") is False: continue
     n=station["slots"]
     kind,desc,size,power,*pack=details[str(n)]
     start("nevared-"+str(n),"NevaRed "+str(n),kind+"   /   "+str(n)+" docking bays","PRODUCT SPECIFICATIONS     /     REFERENCE KIT",n)
@@ -76,10 +77,10 @@ for station in config["stations"]:
     rows=[
      ("Display",'43" portrait, 1080 × 1920' if n>=32 else '10.1" touchscreen, 1280 × 800'),
      ("Size and weight",size),
-     ("Power",power),
+     ("Power",power + ". US adapter included."),
      ("Connectivity","4G or Wi-Fi, subject to local coverage and compatibility."),
-     ("Batteries",pack[0] if pack else "Confirm pack count and capacity separately from bay count."),
-     ("Reader","Confirm reader, merchant approval and unattended payment compatibility before ordering."),
+     ("Batteries",f"{n} power banks included, one per docking bay."),
+     ("Reader","Included with activated software. Merchant approval is separate."),
      ("Commission",commission+" of gross rental revenue. Processing is separate."),
      ("Setup","Confirm clearance, power supply and access for returns." if n<32 else "Confirm floor loading, anchoring, power and accessible clearance with an installer.")
     ]
@@ -90,7 +91,7 @@ for station in config["stations"]:
     assert y>=159,(n,y)
     rect(40,87,532,85,"#eef7f2")
     write(55,150,"Before payment",12,forest,True)
-    write(55,132,"Request a written kit list, warranty, replacement options and shipping quote. Operator integration remains unconfirmed. For preorders, allow up to 2 months from payment to ship, plus carrier transit time.",10.5,muted,False,495)
+    write(55,132,"Allow up to 2 months from payment to ship, plus transit. One-year limited hardware warranty from delivery for normal use and wear. Customer pays warranty shipping. Misuse, impacts, intentional damage, loss and theft excluded. See nevared.com/warranty/.",10.5,muted,False,495)
     finish("stations/"+str(n)+"/")
 start("venue-guide","Charging for your guests","Explore a power bank rental station for your venue.","HOSTING GUIDE     /     NEVARED 8",8)
 y=491

@@ -188,3 +188,50 @@ test("Only same-environment server credentials reach Stripe, including restricte
     }
   }
 });
+
+test("Owner notices omit buyer details, deduplicate approaching deadlines and track delivery", async () => {
+  const env = { ...config, MAIL_MODE: "production", DB: localDb() };
+  const sent = [];
+  const a = await engine(env, origin, {
+    mail: (m) => {
+      sent.push(m);
+      return "simulated";
+    },
+  });
+  await a.request({
+    kind: "support",
+    name: "Example",
+    email: "customer@example.invalid",
+    message: "Private test request",
+  });
+  await a.flush();
+  assert.equal(sent.length, 2);
+  const alert = sent.find((m) => m.recipient === "cristian@nevared.com");
+  assert.match(alert.subject, /New support request/);
+  assert.doesNotMatch(alert.body, /Example|customer|Private|tracking/);
+  const paid = {
+    id: "NR-EXAMPLE",
+    status: "paid",
+    kind: "order",
+    end: day(3),
+    total: 90843,
+    tax: 5943,
+    shipping: 0,
+    lines: [{ plan: "starter", qty: 1 }],
+  };
+  env.DB.prepare("INSERT INTO records VALUES(?,1,?,?,?)")
+    .bind(paid.id, "test", JSON.stringify(paid), Date.now())
+    .run();
+  await a.sweep();
+  await a.sweep();
+  assert.equal(
+    sent.filter((m) => m.subject.includes("Shipping deadline")).length,
+    1,
+  );
+  const { orders } = await a.insights.report();
+  assert.equal(orders.sales, 84900);
+  assert.equal(orders.tax, 5943);
+  assert.equal(orders.urgent, 1);
+  assert.equal(orders.support, 1);
+  env.DB.close();
+});

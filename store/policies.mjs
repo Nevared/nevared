@@ -1,7 +1,7 @@
 import config from "../pricing.json" with { type: "json" };
 
 export const leadTime =
-  "We sell equipment by preorder. Allow up to 2 months from payment for us to ship your order. Carrier transit time is additional.";
+  "Each station is made to order. Allow up to 2 months from payment for us to ship. Carrier transit time is additional.";
 export const shippingNotice = `${leadTime} <a href="/shipping/">Shipping policy</a>`;
 
 const delay =
@@ -36,7 +36,7 @@ export const policies = {
     ],
     [
       "Placing an order",
-      'A quote request is free and reserves no inventory. To place an order when checkout is available, review your order or approved quote, accept the terms and pay through Stripe. Keep your confirmation. The <a href="/preorders/">preorder agreement</a>, <a href="/shipping/">shipping policy</a> and <a href="/refunds/">refund and cancellation policy</a> apply to your purchase.',
+      'A quote request is free and reserves no inventory. To place an order when checkout is available, review your order or approved quote, accept the terms and pay through Stripe. Keep your confirmation. The <a href="/preorders/">purchase agreement</a>, <a href="/shipping/">shipping policy</a> and <a href="/refunds/">refund and cancellation policy</a> apply to your purchase.',
     ],
     [
       "Operating the equipment",
@@ -48,18 +48,18 @@ export const policies = {
     ],
   ],
   preorders: [
-    "Preorder agreement",
+    "Purchase agreement",
     leadTime,
     [
       "Requesting a quote",
-      "We prepare NevaRed 8 stations to order. We review your selection, shipping destination and timing before payment. Sending a request does not take payment, hold stock or start the shipping clock.",
+      "Select Buy Now for listed NevaRed 8 bundles. We quote custom requests and other models individually. Sending a request does not take payment, hold stock or start the shipping clock.",
     ],
     [
       "Before payment",
-      'Review your equipment, accessories, delivery address, warranty, freight, tax, total price and shipping timeframe. Ask us to correct any errors first. Check the <a href="/agreement/">software fees</a> separately. You can decline the quote without charge.',
+      'Each station includes one power bank per dock, a payment reader, a US adapter, activated rental software and a one-year limited hardware warranty. Review your equipment, delivery address, freight, tax, total price and shipping timeframe. Ask us to correct any errors first. Check the <a href="/agreement/">software fees</a> separately. You can decline the quote without charge.',
     ],
     [
-      "Confirming a preorder",
+      "Confirming your purchase",
       'When checkout is available, the full approved amount is due at checkout. An unfinished checkout can expire. For made-to-order equipment, your order record will show the ship-by date once payment is confirmed. Check <a href="/tracking/">order tracking</a> before retrying an interrupted payment. The confirmed dispatch window is the commitment for your order.',
     ],
     [
@@ -73,11 +73,11 @@ export const policies = {
     leadTime,
     [
       "When the clock starts",
-      'The shipping period starts when you pay for the confirmed <a href="/preorders/">preorder</a>. A free quote request starts no countdown. We confirm the dispatch window before payment. Shipping means handing the order to the carrier. The carrier’s delivery estimate depends on your destination.',
+      'The shipping period starts when you pay for the confirmed <a href="/preorders/">order</a>. A free quote request starts no countdown. We confirm the dispatch window before payment. Shipping means handing the order to the carrier. The carrier’s delivery estimate depends on your destination.',
     ],
     [
       "Where we ship",
-      "Standard ground shipping is free for orders of 1, 3, 5 or 10 NevaRed 8 stations on Starter or Standard to eligible street addresses in the contiguous US and DC. Florida orders require sales tax review before payment. Other destinations, PO boxes, military addresses, mixed carts, custom quantities and larger stations require individual review. We confirm any freight charge before payment.",
+      "Standard ground shipping is free for orders of 1, 3, 5 or 10 NevaRed 8 stations on Starter or Standard to eligible street addresses in the contiguous US and DC. For direct Florida orders, checkout calculates sales tax using your delivery county. Confirm your county and address before payment. Other destinations, PO boxes, military addresses, mixed carts, custom quantities and larger stations require individual review. We confirm any freight charge before payment.",
     ],
     [
       "Preparation and tracking",
@@ -88,9 +88,9 @@ export const policies = {
   ],
   refunds: [
     "Refund and cancellation policy",
-    "You can cancel an equipment preorder for a full refund any time before we hand it to the carrier.",
+    "You can cancel an equipment order for a full refund any time before we hand it to the carrier.",
     [
-      "Cancel a request or preorder",
+      "Cancel a request or order",
       'Open <a href="/tracking/">order tracking</a> with your private key, select the cancellation option and confirm when prompted. If you cannot access the record, contact <a href="/support/">support</a> immediately with your order number and email. A free quote has no charge to refund.',
     ],
     [
@@ -100,7 +100,7 @@ export const policies = {
     ["Missed shipping dates", delay],
     [
       "After dispatch",
-      'For damage, defects, missing deliveries or a return request, provide your order number, the affected item and a description. Keep the packaging if safe. We review the issue under the order terms, <a href="/warranty/">warranty</a> and applicable law. We’ll explain available remedies, any return costs and next steps before you send anything. A change-of-mind return after shipping requires approval unless the law gives you that right.',
+      'For damage, defects, missing deliveries or a return request, provide your order number, the affected item and a description. Keep the packaging if safe. We review the issue under the order terms, <a href="/warranty/">warranty</a> and applicable law. We’ll explain available remedies, any return costs and next steps before you send anything. After shipment, we do not accept change-of-mind returns unless applicable law gives you that right. This does not limit warranty claims or remedies for damaged, missing or incorrect goods.',
     ],
     ["Returning batteries", battery],
     [
@@ -109,19 +109,19 @@ export const policies = {
     ],
   ],
   warranty: [
-    "Warranty policy",
-    "Coverage depends on the exact station and components you order. Review the written warranty for your kit before paying.",
+    "One-year limited warranty",
+    "NevaRed covers every station and its included hardware for one year from delivery. You pay shipping for warranty service.",
     [
-      "Before you order",
-      'Save the written coverage with your order or quote. A station, battery and reader may have different terms. <a href="/support/">Ask about your configuration</a> before committing.',
+      "What’s covered",
+      "We cover hardware faults that arise from normal daily use, including ordinary wear and tear. This includes the station, supplied power banks, reader, US adapter and other included hardware.",
     ],
     [
-      "What to check",
-      'Ask for a copy through <a href="/contact/">contact</a> or call us before checkout. Confirm the warrantor, start date, duration, exclusions, claim deadlines, available remedies and responsibility for parts, labor and freight. Check the cabinet, power banks, cables, power supply and reader separately.',
+      "What’s excluded",
+      "Misuse, impacts from drops or throws, intentional damage, loss and theft are excluded. This warranty does not limit your rights under applicable law.",
     ],
     [
-      "Scope of coverage",
-      "This page explains the claims process. It does not set a universal warranty period. The written terms for each item describe coverage for defects, wear, loss, accidental damage and modifications. Any rights you have under applicable law remain in force.",
+      "Repair or replacement",
+      "NevaRed will repair or replace covered hardware. You pay shipping both to us and back to you for warranty service, except where applicable law requires otherwise. Free standard shipping on eligible new purchases applies to the initial delivery.",
     ],
     [
       "Request service",
@@ -151,10 +151,10 @@ export const policies = {
   ],
   agreement: [
     "Software service agreement",
-    "NevaRed Operator is a demonstration. The following terms apply only if you and NevaRed activate service under a separate written order.",
+    "Each station includes activated rental software. The NevaRed Operator preview on this site uses simulated data. Merchant approval, connectivity and setup are separate from software activation. These terms apply to the rental service supplied with your station.",
     [
       "Access and scope",
-      "The service order identifies the operator, authorized stations, features, start date, support and term. During that term you may use the enabled tools for your own rental business. Keep access limited to authorized staff. Do not resell access, bypass controls or interfere with other accounts. The demo uses simulated data and cannot dispense a power bank or process a rental.",
+      "Your order identifies the station and plan. Verify your merchant account and test pickup and return before offering rentals. During that term you may use the enabled tools for your own rental business. Keep access limited to authorized staff. Do not resell access, bypass controls or interfere with other accounts. The demo uses simulated data and cannot dispense a power bank or process a rental.",
     ],
     [
       "Fees and statements",
@@ -235,6 +235,10 @@ export const policies = {
     [
       "Information we receive",
       "Forms collect your name, email and message. Hosting requests include venue details. Equipment requests include your postal code, selected items, plan, quantities, shipping schedule and terms acknowledgment. We collect your full address for exact shipping. We keep replies, status history, shipment details and applicable payment and refund references. Hosting and security systems process technical information including IP address, request time and route.",
+    ],
+    [
+      "Site activity",
+      "We count page views, broad source categories, screen sizes, plan selections and checkout actions to improve the site. Activity counters cover 30 days and contain no customer details, full URLs or tracking keys. We skip these counters when your browser signals Global Privacy Control or Do Not Track. Order records are separate.",
     ],
     [
       "On your device",

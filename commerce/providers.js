@@ -139,7 +139,7 @@ export function gateway(env, send = fetch) {
         }))
           f["payment_intent_data[shipping][address][" + field + "]"] = value;
         f["custom_text[submit][message]"] =
-          "Free standard shipping. Your preorder ships within two months of payment, plus carrier transit time.";
+          "Free standard shipping. Your order ships within two months of payment, plus carrier transit time.";
       }
       const lines = o.lines.map((l) => [l.name, l.price, l.qty]);
       if (o.shipping) lines.push(["Approved shipping", o.shipping, 1]);

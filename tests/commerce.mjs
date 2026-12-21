@@ -931,14 +931,16 @@ test("production sends once for a replayed request and cannot use preview keys",
   const { key } = await a.request(data);
   await a.request(data);
   await a.flush();
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].to, ["cristian@nevared.com"]);
+  assert(!calls[1].text.includes(key));
   assert.deepEqual(calls[0].to, [order.email]);
   assert.ok(calls[0].html.includes("https://nevared.com/tracking/#" + key));
   assert.ok(!calls[0].subject.includes("[TEST]"));
   env.TEST_INBOX = order.email;
   await a.request(order);
   await a.flush();
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
 });
 
 test("Made-to-order shipping follows payment, including month-end, cancellation, and missed dispatch", async (t) => {
@@ -1263,40 +1265,74 @@ test("Every listed bundle goes directly to one payment at the server price with 
     }
   assert.equal(calls.create, 8);
 });
-test("Florida requires reviewed tax and zero shipping before checkout", async () => {
-  const { a, setup, calls } = await fixture();
+test("Florida goes directly to Stripe with the correct county rate, free shipping and protected total", async () => {
+  const { a, setup, calls, sessions } = await fixture();
   await setup({ action: "madeToOrder", enabled: true });
   const req = {
     ...directOrder,
     ...order,
     batch: "made-to-order",
-    purchase: "tax",
+    street: "123 Example St",
+    county: "Hendry",
+    expectedTax: 6368,
   };
-  await assert.rejects(a.request({ ...req, purchase: "card" }));
-  const x = await a.request(req),
-    o = await a.status(x.key);
-  assert(o.taxReview && !o.pay && o.freeGround && !o.needsAddress);
-  await assert.rejects(a.checkout(x.key, o.version, true));
-  const accept = {
-    action: "quote",
-    id: x.id,
-    version: o.version,
-    shipping: 0,
-    tax: 5943,
-    reply: "Test kit",
-    reviewed: true,
-  };
-  await assert.rejects(a.admin({ ...accept, tax: 0 }), /sales tax/);
-  await assert.rejects(a.admin({ ...accept, shipping: 50 }), /free/);
-  await a.admin(accept);
-  const approved = await a.status(x.key);
-  assert(approved.pay);
-  assert.deepEqual(
-    [approved.shipping, approved.tax, approved.total],
-    [0, 5943, 90843],
+  for (const bad of [
+    { purchase: "tax" },
+    { county: "Orange" },
+    { county: "" },
+    { zip: "00000" },
+    { expectedTax: 0 },
+    { expectedTax: 6367 },
+    { county: "Palm Beach" },
+    { expectedTax: undefined },
+  ])
+    await assert.rejects(a.request({ ...req, ...bad }));
+  let n = 0;
+  for (const [plan, p] of Object.entries(prices.plans))
+    for (const [qty, price] of Object.entries(p.totals)) {
+      const sub = price * 100,
+        tax = Math.round((sub * 75) / 1000);
+      const payload = {
+        ...req,
+        plan,
+        cart: { 8: +qty },
+        nonce: String(++n).padStart(48, "b"),
+        subtotal: sub,
+        expectedTax: tax,
+        tax: 0,
+        total: 1,
+      };
+      const x = await a.request(payload),
+        o = await a.status(x.key);
+      assert(o.direct && o.pay && !o.taxReview);
+      assert.deepEqual([o.shipping, o.tax, o.total], [0, tax, sub + tax]);
+      await a.checkout(x.key, o.version, true);
+      assert.equal(sessions["cs_test_" + o.id].amount_total, sub + tax);
+    }
+  assert.equal(calls.create, 8);
+});
+test("Florida county choices, rounding and year rollover", async () => {
+  const { calculateTax, destinations, counties } =
+    await import("../store/tax.js");
+  assert.equal(counties.length, 67);
+  assert.deepEqual(destinations("33440-0000"), ["Hendry", "Palm Beach"]);
+  assert.deepEqual(destinations("33471"), ["Glades"]);
+  assert.equal(calculateTax("FL", "33471", "Glades", 84900, 1).tax, 5943);
+  assert.equal(calculateTax("FL", "33440", "Hendry", 499500, 5).tax, 37463);
+  assert.equal(calculateTax("FL", "34102", "Collier", 84900, 1).tax, 5094);
+  for (const [date, bps] of [
+    ["2027-01-01T04:59:59Z", 700],
+    ["2027-01-01T05:00:00Z", 725],
+  ]) {
+    assert.equal(
+      calculateTax("FL", "33301", "Broward", 84900, 1, new Date(date)).bps,
+      bps,
+    );
+  }
+  assert.equal(
+    calculateTax("FL", "33471", "Glades", 84900, 1, new Date("2028-01-02")),
+    null,
   );
-  await a.checkout(x.key, approved.version, true);
-  assert.equal(calls.create, 1);
 });
 test("Direct checkout rejects ineligible carts, blocked addresses, stale totals and a paused store", async () => {
   const { a, setup, calls } = await fixture();
@@ -1311,6 +1347,8 @@ test("Direct checkout rejects ineligible carts, blocked addresses, stale totals 
     { nonce: undefined },
     { shortQuote: true },
     { street: "PO Box 8" },
+    { street: "123" },
+    { street: "Lane" },
     { state: "AK", zip: "99501" },
     { country: "CA" },
     { state: "GA", zip: "33440" },
@@ -1361,4 +1399,70 @@ test("Stripe receives only the server total, reviewed tax and delivery address w
     assert.equal(fields.has("line_items[2][quantity]"), false);
     assert.equal(fields.has("automatic_tax[enabled]"), false);
   }
+});
+
+test("Manager-only aggregate counts respect privacy and distinguish scheduled work", async () => {
+  const { a, env, quote } = await fixture();
+  const origin = "http://127.0.0.1:4533";
+  const admin = "X".repeat(48),
+    job = "J".repeat(48);
+  env.PREVIEW_ADMIN_DIGEST = await hash(admin);
+  env.JOB_DIGEST = await hash(job);
+  const post = (path, data, token = "", headers = {}) =>
+    handle(
+      new Request(origin + "/api/" + path, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          authorization: "Bearer " + token,
+          ...headers,
+        },
+        body: JSON.stringify(data),
+      }),
+      env,
+      null,
+      () => {},
+      true,
+    );
+  assert.equal((await post("manage", { action: "insights" })).status, 401);
+  assert.equal((await post("activity", { type: "purchase" })).status, 400);
+  assert.equal(
+    (
+      await post("activity", {
+        type: "page_view",
+        email: "demo@example.invalid",
+      })
+    ).status,
+    400,
+  );
+  const body = { type: "demo_start" };
+  assert.deepEqual(
+    await (await post("activity", body, "", { "sec-gpc": "1" })).json(),
+    { counted: false },
+  );
+  assert.deepEqual(
+    await (await post("activity", body, "", { dnt: "1" })).json(),
+    { counted: false },
+  );
+  env.DB.prepare("INSERT INTO activity VALUES(1,'demo_start',99)").run();
+  await Promise.all([post("activity", body), post("activity", body)]);
+  assert.deepEqual(
+    env.DB.prepare("SELECT type,hits FROM activity")
+      .all()
+      .results.map((r) => ({ ...r })),
+    [{ type: "demo_start", hits: 2 }],
+  );
+  await quote();
+  const read = async () =>
+    await (await post("manage", { action: "insights" }, admin)).json();
+  const r = await read();
+  assert.equal(r.orders.quotes, 1);
+  assert.equal(r.orders.paid, 0);
+  assert.equal(r.counts.demo_start, 2);
+  assert.equal(r.last, null);
+  assert.doesNotMatch(JSON.stringify(r), /example|NR-|@/i);
+  assert.equal((await post("maintenance", {}, job)).status, 200);
+  assert.equal((await read()).last.errors, 0);
+  env.DB.close();
 });

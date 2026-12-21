@@ -81,7 +81,12 @@ for (const file of files) {
       r.headers.get("content-security-policy") || "",
       /frame-ancestors 'none'/,
     );
-    assert.match(r.headers.get("x-robots-tag") || "", /noindex/);
+    assert.equal(
+      /noindex/.test(r.headers.get("x-robots-tag") || ""),
+      host.hostname !== "nevared.com" ||
+        readFileSync("dist/" + file, "utf8").includes("noindex"),
+      file,
+    );
   }
   console.log(file, body.length);
 }

@@ -20,6 +20,18 @@ for (const p of prices.stations) {
 }
 const stat = (type, sku) => {
   if (navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
+  if (
+    !["quote_request", "purchase"].includes(type) &&
+    !["/manage/", "/tracking/"].includes(location.pathname)
+  )
+    fetch("/api/activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type }),
+      credentials: "same-origin",
+      referrerPolicy: "no-referrer",
+      keepalive: true,
+    }).catch(() => {});
   window.dispatchEvent(
     new CustomEvent("nevared:event", {
       detail: {
@@ -252,7 +264,7 @@ if ($("#cart")) {
     if (action) action.textContent = item ? "Checkout →" : "Request a quote →";
     $("#cart").innerHTML = rows
       ? rows +
-        `<div class="line sum"><b>${item ? "Subtotal" : "Listed hardware estimate"}</b><b>${sum ? dollars(sum) : "By quote"}</b></div>${item ? '<div class="line groundLine"><span>Standard shipping</span><b>Free</b></div><p class="note">Contiguous US street addresses only. Florida sales tax is reviewed before payment.</p>' : '<p class="note">Excludes unpriced items, shipping and tax. Final configuration and charges require review.</p>'}`
+        `<div class="line sum"><b>${item ? "Subtotal" : "Listed hardware estimate"}</b><b>${sum ? dollars(sum) : "By quote"}</b></div>${item ? '<div class="line groundLine"><span>Standard shipping</span><b>Free</b></div><p class="note">Contiguous US street addresses only. Florida sales tax is calculated at checkout.</p>' : '<p class="note">Excludes unpriced items, shipping and tax. Final configuration and charges require review.</p>'}`
       : '<p>Your cart is empty. <a href="/stations/">Shop stations</a></p>';
     if ($("#cartPlan"))
       $("#cartPlan").onchange = (e) => {
@@ -857,6 +869,7 @@ if (quantity) {
       set("unit", item?.unit ? dollars(item.unit) : "By quote");
       set("saving", item?.savings != null ? dollars(item.savings) : "—");
       const link = card.querySelector("a");
+      link.onclick = () => stat(plan);
       link.hidden = !valid;
       link.textContent = item?.total ? "Buy Now →" : "Request a quote →";
       link.href = "/quote/?plan=" + plan + "&qty=" + qty;
@@ -870,4 +883,20 @@ if (quantity) {
     };
   if (valid("8", +params.get("qty"))) quantity.value = params.get("qty");
   update();
+}
+
+if (!/^\/(manage|tracking|checkout|quote)(?:\/|$)/.test(location.pathname)) {
+  stat("page_view");
+  stat(matchMedia("(max-width: 760px)").matches ? "phone" : "desktop");
+  const from = document.referrer ? new URL(document.referrer).hostname : "";
+  if (params.has("utm_campaign")) stat("campaign");
+  else if (!from) stat("direct");
+  else if (from !== location.hostname)
+    stat(
+      /(^|\.)(google|bing|duckduckgo|yahoo)\./.test(from)
+        ? "search"
+        : /(^|\.)(facebook|instagram|tiktok|youtube|linkedin)\./.test(from)
+          ? "social"
+          : "referral",
+    );
 }

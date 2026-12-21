@@ -41,6 +41,19 @@ export async function initialize(db, sql, initial) {
           "CREATE TABLE IF NOT EXISTS mail_attempts (id TEXT PRIMARY KEY, updated INTEGER, outcome TEXT, provider_id TEXT)",
         )
         .run();
+    if (
+      !(await sql(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='activity'",
+      ).first())
+    )
+      await db.batch([
+        db.prepare(
+          "CREATE TABLE IF NOT EXISTS activity(day INTEGER NOT NULL, type TEXT NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(day,type))",
+        ),
+        db.prepare(
+          "CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, checked INTEGER NOT NULL, errors INTEGER NOT NULL)",
+        ),
+      ]);
     initialized.add(db);
   }
 }

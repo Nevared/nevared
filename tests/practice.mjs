@@ -86,6 +86,10 @@ try {
   assert.equal(await p.locator("#results article").count(), 3);
   assert.match(await p.innerText("#results"), /refunded/);
   await clean();
+  await p.click('[data-tab="Activity"]');
+  await text("Store activity");
+  await text("Refunded orders");
+  await clean();
   await p.click('[data-tab="Batches"]');
   p.once("dialog", (dialog) => dialog.accept());
   await p.click('[data-submit="madeToOrder"] button');
@@ -103,41 +107,16 @@ try {
   }))
     await buyer.fill("#order [name=" + key + "]", value);
   await buyer.selectOption("#order [name=state]", "FL");
-  await buyer.fill("#order [name=street]", "Sample Lane");
+  await buyer.fill("#order [name=street]", "101 Sample Lane");
   await buyer.fill("#order [name=city]", "Sample");
+  await buyer.selectOption("#order [name=county]", "Hendry");
+  assert.match(await buyer.innerText(".orderBreakdown"), /374.63/);
+  assert.equal(
+    await buyer.innerText("#order button"),
+    "Continue to Stripe · $5,369.63",
+  );
   await buyer.check("#order [name=agree]");
   await buyer.click("#order button");
-  await buyer.getByText("Sales tax review", { exact: true }).waitFor();
-  assert.equal(await buyer.locator("#pay").count(), 0);
-  await p.reload();
-  await p.fill("[name=secret]", lab.manager);
-  await p.click("#login button");
-  await p
-    .getByText("Approve shipping and quote", { exact: true })
-    .first()
-    .click();
-  const approval = p.locator("[data-submit=quote]").first();
-  for (const [key, value] of Object.entries({
-    tax: "1000",
-    reply: "Simulated quote",
-  }))
-    await approval.locator("[name=" + key + "]").fill(value);
-  await approval.locator("[name=reviewed]").check();
-  p.once("dialog", (d) => d.accept());
-  await approval.locator("button").click();
-  await p
-    .getByText(/Ship within 2 months of payment/)
-    .first()
-    .waitFor();
-  await buyer.click("#refresh");
-  await buyer.waitForSelector("#pay");
-  assert.match(
-    await buyer.innerText("#record"),
-    /Ships within 2 months of payment/,
-  );
-  assert.match(await buyer.innerText("#pay"), /\$5,005/);
-  await buyer.check("#agree");
-  await buyer.click("#pay");
   await buyer.click('[formaction$="/success"]');
   await buyer.getByText("Payment confirmed", { exact: true }).first().waitFor();
   assert.match(await buyer.innerText("#record"), /Ship by \d{4}-\d{2}-\d{2}/);
@@ -168,7 +147,7 @@ try {
     }))
       await buyer.fill("#order [name=" + name + "]", value);
     await buyer.selectOption("#order [name=state]", "FL");
-    assert.match(await buyer.innerText("#order button"), /tax review/);
+    assert.match(await buyer.innerText(".orderBreakdown"), /Check ZIP/);
     await buyer.check("#order [name=agree]");
     await buyer.selectOption("#order [name=state]", "GA");
     assert(!(await buyer.isChecked("#order [name=agree]")));
@@ -194,7 +173,7 @@ try {
   }
   await buyer.close();
   console.log(
-    "Made-to-order mobile quote, manager approval, checkout and ship-by date passed",
+    "Made-to-order mobile Florida tax, direct payment, checkout and ship-by date passed",
   );
   assert.deepEqual(errors, []);
   console.log(

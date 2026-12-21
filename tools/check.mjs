@@ -25,6 +25,8 @@ const expected = [
   "catalog.js",
   "demo.js",
   "orders.js",
+  "tax.js",
+  "fl-zips.js",
   "manage.js",
   "prices.js",
   "type.woff2",
@@ -101,7 +103,13 @@ for (const k of files) {
     assert(files.includes(item.slice(1)), item);
   assert(
     txt.includes('name="viewport"') &&
-      txt.includes("noindex") &&
+      txt.includes("noindex") ===
+        /^(404\.html|(?:manage|tracking|checkout|quote|cart|marketplace|preorder|demo)\/)/.test(
+          k,
+        ) &&
+      !/pre[- ]?order/i.test(
+        txt.replace(/<script[^>]*>.*?<\/script>/gs, "").replace(/<[^>]+>/g, ""),
+      ) &&
       txt.includes("<title>") &&
       txt.includes("<h1"),
     k,
@@ -137,7 +145,10 @@ assert.equal(stations[0].slots, 8);
 assert.equal(config.softwarePercent, 10);
 assert.equal(stations[0].preorder, config.plans.starter.totals[1]);
 assert.equal(config.softwarePercent, config.plans.standard.commission);
-assert.equal(read("robots.txt"), "User-agent: *\nDisallow: /\n");
+assert.equal(
+  read("robots.txt"),
+  "User-agent: *\nAllow: /\nSitemap: https://nevared.com/sitemap.xml\n",
+);
 const metaTitles = new Set(),
   metaDescriptions = new Set();
 for (const doc of Object.values(pages)) {

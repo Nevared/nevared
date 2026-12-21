@@ -5,6 +5,16 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
     view = "Requests",
     data,
     orders = [];
+  let idle;
+  const resetIdle = () => {
+    clearTimeout(idle);
+    if (token) idle = setTimeout(() => location.reload(), 15 * 60 * 1000);
+  };
+  for (const event of ["pointerdown", "keydown", "scroll"])
+    window.addEventListener(event, resetIdle, { passive: true });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) location.reload();
+  });
   const input = (key, label, value = "", type = "text") =>
     `<label>${label}<input type="${type}" name="${key}" value="${esc(value)}" ${type === "number" ? 'min="0" step="1"' : ""} required></label>`;
   const action = (name, label) =>
@@ -34,6 +44,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   form.onsubmit = (e) => {
     e.preventDefault();
     token = form.elements.secret.value;
+    resetIdle();
     form.reset();
     send();
   };
@@ -126,11 +137,59 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
  <details><summary>Order history</summary>${o.history.map(([t, h]) => `<p>${new Date(t).toLocaleString()} · ${esc(h)}</p>`).join("")}</details>
  <div class="actions">${["paid", "delay", "pending", "received", "quoted"].includes(o.status) ? action("cancel", ["paid", "delay"].includes(o.status) ? "Cancel and refund" : "Cancel request") : ""}${["pending", "refunding", "creating"].includes(o.status) ? action("sync", "Reconcile") : ""}</div></article>`;
   }
+  async function showInsights(body) {
+    body.textContent = "Loading activity…";
+    try {
+      const { counts, orders, queue, last, accepted, since } = await api(
+        "manage",
+        { action: "insights" },
+        token,
+      );
+      if (!body.isConnected || view !== "Activity") return;
+      const line = (label, value) =>
+        `<div class="line row"><span>${label}</span><b>${esc(value)}</b></div>`;
+      const scheduled = !last
+        ? "No scheduled run recorded"
+        : (Date.now() - last.checked > 900000 ? "Overdue · " : "Last run · ") +
+          new Date(last.checked).toLocaleString();
+      const events = {
+        page_view: "Public page views",
+        phone: "Mobile-width views",
+        desktop: "Larger screen views",
+        search: "From search",
+        social: "From social",
+        campaign: "Tagged campaign visits",
+        referral: "Other referring sites",
+        direct: "No referrer",
+        starter: "Starter checkout selections",
+        standard: "Standard checkout selections",
+        product_view: "Product views",
+        model_open: "3D views",
+        demo_start: "Demo starts",
+        demo_complete: "Demo completions",
+        calculator_used: "Calculator uses",
+        add_to_cart: "Added to cart",
+        checkout_start: "Order forms opened",
+      };
+      body.innerHTML = `<div class="sectionHead"><div><div class="kicker">30 days · Since ${new Date(since).toISOString().slice(0, 10)} UTC</div><h2>Store activity</h2></div></div>
+        <div class="split"><section class="panel"><h3>Storefront actions</h3><p class="note">Counts include repeat actions. Privacy settings and blocked requests can reduce these totals.</p>${Object.entries(
+          events,
+        )
+          .map(([k, v]) => line(v, counts[k] || 0))
+          .join("")}</section>
+        <section class="panel"><h3>Requests and orders</h3><p class="note">Requests created during this period, counted once per record. Paid orders exclude refunds.</p>${line("Hardware sales before tax", dollars(orders.sales / 100)) + line("Tax collected", dollars(orders.tax / 100)) + line("Starter units sold", orders.starter) + line("Standard units sold", orders.standard) + line("Refunded orders", orders.refunded) + line("All requests", orders.requests) + line("Equipment quote requests", orders.quotes) + line("Currently paid or shipped", orders.paid)}
+        <h3>Fulfillment · All orders</h3>${line("Awaiting dispatch", orders.pending) + line("Due within 7 days or overdue", orders.urgent) + line("Awaiting support reply", orders.support)}<h3>Delivery and maintenance</h3><p>${esc(scheduled)}</p>${line("Last scheduled run errors", last?.errors ?? "—") + line("Mail accepted in 30 days", accepted) + line("Waiting now", queue.waiting) + line("Overdue by 15 minutes", queue.overdue) + line("Retries exhausted", queue.blocked)}
+        <p class="note">Provider acceptance does not confirm inbox delivery. Check failed jobs, delayed messages and bounce reports before retrying.</p></section></div>`;
+    } catch {
+      body.textContent = "Activity unavailable. Refresh to try again.";
+    }
+  }
   function draw() {
     const c = data.settings;
-    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
+    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Activity", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
     const body = $("#adminBody");
-    if (view === "Batches") body.innerHTML = batches(c);
+    if (view === "Activity") showInsights(body);
+    else if (view === "Batches") body.innerHTML = batches(c);
     else if (view === "Customers") {
       const group = Object.groupBy(orders, (o) => o.email);
       body.innerHTML = Object.entries(group)
@@ -156,7 +215,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
       $("#search").oninput = filter;
       filter();
     }
-    if (data.cursor && view !== "Batches")
+    if (data.cursor && !["Batches", "Activity"].includes(view))
       body.insertAdjacentHTML(
         "beforeend",
         action("more", "Load older records"),

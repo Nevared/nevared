@@ -1,3 +1,4 @@
+import { calculateTax } from "../store/tax.js";
 import config from "./pricing.cjs";
 import { matchesStripeKey } from "./providers.js";
 import { policies, equipment, deliveryRoute } from "../store/catalog.js";
@@ -63,7 +64,15 @@ export function paymentPolicy(env, origin) {
         (o.freeGround &&
           rolling &&
           o.lines.length === 1 &&
-          o.tax === 0 &&
+          o.lines[0].sku === "8" &&
+          calculateTax(
+            o.state,
+            o.zip,
+            o.county,
+            o.lines[0].price * o.lines[0].qty,
+            o.lines[0].qty,
+            reserved ? new Date(o.accepted) : new Date(),
+          )?.tax === o.tax &&
           deliveryRoute(config, o) === "card")) &&
       o.country === "US" &&
       states.includes(o.state) &&
@@ -141,6 +150,7 @@ export const quoteSnapshot = (o) => ({
   lines: o.lines.map((l) => ({ ...l })),
   shipping: o.shipping,
   tax: o.tax,
+  ...(o.taxDetail ? { taxDetail: o.taxDetail } : {}),
   total: o.total,
   batch: o.batch,
   ...(o.batch === "made-to-order" ? { dispatchMonthsFromPayment: 2 } : {}),

@@ -2,6 +2,10 @@ const site = "https://nevared.com";
 const preview = "https://v3.nevared.pages.dev";
 const contact = "cristian@nevared.com";
 const copy = {
+  "Checkout ready": [
+    "Your checkout link",
+    "Payment has not yet been confirmed. Keep this link to check your order or continue payment.",
+  ],
   "Delivery address received": [
     "Delivery details saved",
     "We’ll review shipping and tax for your requested equipment. No payment has been taken.",
@@ -19,7 +23,7 @@ const copy = {
     "Review the equipment, charges and dispatch dates below. Approval does not charge your card.",
   ],
   "Payment received · Order confirmed": [
-    "Your preorder is confirmed",
+    "Your order is confirmed",
     "We received your payment. We’ll send tracking details when your order ships.",
   ],
   "Shipment dispatched": [
@@ -58,6 +62,8 @@ const escape = (s) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 export function renderMail({ subject, body }, live) {
+  if (live && subject.startsWith("NevaRed owner · "))
+    return { subject, text: body };
   const label = subject.split(" · ").slice(1, -1).join(" · ");
   const [title, intro] = copy[label] || ["An update on your request", label];
   const marker = "\nReview your request at ";

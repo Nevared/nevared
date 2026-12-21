@@ -2438,3 +2438,4 @@ output {
   .buyLayout.isBuying .checkoutPhoto {display:block;width:min(100%,360px);height:clamp(180px,27vh,310px);object-fit:contain;margin:0 auto 26px}
   .buyLayout.isBuying > :first-child:has(.checkoutPhoto) {position:sticky;top:98px}
 }
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
