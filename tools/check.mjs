@@ -34,6 +34,10 @@ const expected = [
   "style.css",
   "robots.txt",
   "sitemap.xml",
+  "favicon.ico",
+  "favicon-96x96.png",
+  "favicon.svg",
+  "apple-touch-icon.png",
   "404.html",
   "_headers",
 ];
@@ -78,6 +82,13 @@ for (const k of files) {
     );
     continue;
   }
+  if (k === "favicon.ico") {
+    const ico = fs.readFileSync("dist/" + k);
+    assert.equal(ico.readUInt32LE(0), 65536);
+    assert.equal(ico.readUInt16LE(4), 3);
+    assert.deepEqual([ico[6], ico[22], ico[38]], [16, 32, 48]);
+    continue;
+  }
   if (/\.(png|webp|avif|woff2)$/.test(k)) continue;
   const txt = read(k);
   assert(
@@ -92,6 +103,22 @@ for (const k of files) {
       k,
     );
   if (!k.endsWith("html")) continue;
+  for (const name of [
+    "favicon.ico",
+    "favicon-96x96.png",
+    "favicon.svg",
+    "apple-touch-icon.png",
+  ]) {
+    const rel = name.startsWith("apple") ? "apple-touch-icon" : "icon";
+    assert(
+      txt
+        .split("</head>")[0]
+        .split('<link rel="' + rel + '"')
+        .slice(1)
+        .some((tag) => tag.split(">")[0].includes('href="/' + name + '"')),
+      k + " " + name,
+    );
+  }
   assert(
     !/(?:href|src)="[^"]*\.(?:glb\.gz|mp4)|src="[^"]*viewer\.js/i.test(txt),
     k,

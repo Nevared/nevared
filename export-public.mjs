@@ -82,7 +82,15 @@ fs.writeFileSync(
   out + "style.css",
   fs.readFileSync("store/style.css", "utf8").replace(/^[ \t]+/gm, ""),
 );
-for (const file of ["404.html", "_headers"]) copy("public/" + file, file);
+for (const file of [
+  "404.html",
+  "_headers",
+  "favicon.ico",
+  "favicon-96x96.png",
+  "favicon.svg",
+  "apple-touch-icon.png",
+])
+  copy("public/" + file, file);
 copy(
   "node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
   "type.woff2",
