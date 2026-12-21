@@ -24,11 +24,31 @@ const json = (data, status = 200) =>
     },
   });
 const gate = `<!doctype html><html lang="en"><head><title>NevaRed review</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><style>body{background:#080c0b;color:white;font:16px system-ui;margin:12vh auto;width:min(88%,420px)}h1{font-size:40px;letter-spacing:-2px}p{line-height:1.6;color:#bac4bf}button,input{display:block;padding:16px;width:100%;box-sizing:border-box;margin:12px 0;border-radius:10px;border:1px solid #39443c;font:inherit}input{background:#121a16;color:white}button{background:#39f592;font-weight:bold;cursor:pointer}</style></head><body><b>NevaRed / V3</b><h1>Private review</h1><p>Enter the review key saved on the business Mac. Use fictional data only.</p><form method="post" action="/unlock"><label>Review key<input required name="key" type="password" autocomplete="current-password"></label><button>Open storefront →</button></form></body></html>`;
-const allowed = async (key, digest) =>
-  typeof key === "string" &&
-  key.length >= 32 &&
-  key.length <= 160 &&
-  (await hash(key)) === digest;
+const allowed = async (key, digest) => {
+  if (
+    typeof key !== "string" ||
+    typeof digest !== "string" ||
+    key.length < 32 ||
+    key.length > 160
+  )
+    return false;
+  const computed = await hash(key);
+  if (computed.length !== digest.length) return false;
+  let diff = 0;
+  for (let i = 0; i < computed.length; i++)
+    diff |= computed.charCodeAt(i) ^ digest.charCodeAt(i);
+  return diff === 0;
+};
+async function recordAuthFailure(env, origin, req) {
+  if (!env.DB) return false;
+  try {
+    const api = await engine(env, origin);
+    await api.limit(req.headers.get("cf-connecting-ip") || "local", "auth_fail");
+    return false;
+  } catch (e) {
+    return e instanceof Input && e.status === 429;
+  }
+}
 export async function handle(
   req,
   env,
@@ -83,6 +103,8 @@ export async function handle(
               "Cache-Control": "private, no-store",
             },
           });
+        if (await recordAuthFailure(env, origin, req))
+          return json({ error: "Please wait one minute before trying again." }, 429);
       }
       const cookie = req.headers
         .get("cookie")
@@ -142,7 +164,8 @@ export async function handle(
       !webhook &&
       !cron &&
       (req.headers.get("origin") !== origin ||
-        req.headers.get("content-type")?.split(";")[0] !== "application/json")
+        req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+          "application/json")
     )
       return json({ error: "Invalid request origin." }, 403);
     const cap = webhook ? 256000 : 18000;
@@ -164,8 +187,11 @@ export async function handle(
       /^Bearer /,
       "",
     );
-    if (cron && !(await allowed(token, env.JOB_DIGEST)))
+    if (cron && !(await allowed(token, env.JOB_DIGEST))) {
+      if (await recordAuthFailure(env, origin, req))
+        return json({ error: "Please wait one minute before trying again." }, 429);
       return json({ error: "Unauthorized." }, 401);
+    }
     if (
       path === "/api/manage" &&
       !(await allowed(
@@ -174,8 +200,11 @@ export async function handle(
           ? env.ADMIN_DIGEST
           : env.PREVIEW_ADMIN_DIGEST || staging.manager,
       ))
-    )
+    ) {
+      if (await recordAuthFailure(env, origin, req))
+        return json({ error: "Please wait one minute before trying again." }, 429);
       return json({ error: "Unauthorized." }, 401);
+    }
     const api = await engine(env, origin, local ? localProvider : undefined);
     if (webhook) {
       await api.webhook(raw, req.headers.get("stripe-signature") || "");

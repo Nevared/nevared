@@ -46,6 +46,16 @@ const integer = (v, max = 99999999) => {
   return v;
 };
 const date = () => new Date().toISOString().slice(0, 10);
+const nyDate = (when = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "America/New_York",
+  }).formatToParts(when);
+  const get = (t) => parts.find((p) => p.type === t)?.value;
+  return get("year") + "-" + get("month") + "-" + get("day");
+};
 const amounts = (c) => "$" + (c / 100).toFixed(2);
 const byId = Object.fromEntries(
   config.stations.filter((s) => s.listed !== false).map((s) => [s.slots, s]),
@@ -182,6 +192,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     );
   }
   const ownerMail = live && queueMail && origin === "https://nevared.com";
+  const ownerRecipient = env.OWNER_EMAIL || "cristian@nevared.com";
   // Only fixed labels and non-sensitive internal references go to the owner.
   function alertOwner(label, o) {
     const id =
@@ -190,7 +201,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     return sql(
       "INSERT INTO outbox(id,recipient,subject,body,due) VALUES(?,?,?,?,?)",
       id,
-      "cristian@nevared.com",
+      ownerRecipient,
       "NevaRed owner · " + label + " · " + ref,
       label +
         " · " +
@@ -232,12 +243,13 @@ export async function engine(env, origin, provider = gateway(env)) {
         "Preparing payment",
         "Checkout created",
         "Payment reconciliation needed",
+        "Dispute opened · Hold fulfillment",
       ].includes(label)
     )
       batch.push(notification(o, label));
     if (
       ownerMail &&
-      /^(Payment received|Payment failed|Payment reconciliation|Refund|Cancelled|Request cancelled|Delivery address received|Revised dispatch)/.test(
+      /^(Payment received|Payment failed|Payment reconciliation|Refund|Cancelled|Request cancelled|Delivery address received|Revised dispatch|Dispute opened)/.test(
         label,
       )
     )
@@ -255,7 +267,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     ).first();
     if (route === "activity" && result.hits > 65) return false;
     check(
-      result.hits <= (route === "request" ? 8 : 65),
+      result.hits <= (route === "request" ? 8 : route === "auth_fail" ? 10 : 65),
       "Please wait one minute before trying again.",
       429,
     );
@@ -297,6 +309,9 @@ export async function engine(env, origin, provider = gateway(env)) {
     }
   }
   async function request(data) {
+    check(
+      !(typeof data.website === "string" && data.website.trim().length > 0),
+    );
     // Retries reuse a browser-generated 192-bit nonce. Only a verifier and
     // request digest are persisted in the record, never the raw nonce.
     const nonce = data.nonce;
@@ -745,7 +760,9 @@ export async function engine(env, origin, provider = gateway(env)) {
     }
     if (f.action === "ship") {
       check(
-        o.status === "paid" && date() >= o.start && date() <= o.end,
+        o.status === "paid" &&
+          (date() >= o.start || nyDate() >= o.start) &&
+          nyDate() <= o.end,
         "Check paid status and dispatch dates.",
       );
       if (live) {
@@ -968,7 +985,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
     if (
       (o.status === "delay" && date() >= o.respondBy) ||
-      (o.status === "paid" && date() > o.end)
+      (o.status === "paid" && nyDate() > o.end)
     )
       return cancel(o);
   }
@@ -1046,17 +1063,41 @@ export async function engine(env, origin, provider = gateway(env)) {
       const ref = event.type.startsWith("charge.")
         ? item.payment_intent
         : item.id;
-      const record =
+      const byIntent =
         typeof ref === "string"
           ? await sql(
-              "SELECT id FROM records WHERE json_extract(data,'$.intent')=?",
+              "SELECT id,version,data FROM records WHERE json_extract(data,'$.intent')=?",
               ref,
             ).first()
           : null;
+      const metaId = /^NR-[A-F0-9]{14}$/.test(item.metadata?.order)
+        ? item.metadata.order
+        : null;
+      const match =
+        byIntent ||
+        (metaId
+          ? await sql(
+              "SELECT id,version,data FROM records WHERE id=?",
+              metaId,
+            ).first()
+          : null);
+      const parsed = match
+        ? { ...JSON.parse(match.data), version: match.version }
+        : null;
+      // Freeze unshipped fulfillment when a chargeback/dispute opens.
+      if (
+        event.type === "charge.dispute.created" &&
+        parsed &&
+        ["paid", "delay", "refunding"].includes(parsed.status)
+      ) {
+        parsed.status = "disputed";
+        parsed.dispute = item.id || true;
+        return save(parsed, "Dispute opened · Hold fulfillment", null, event.id);
+      }
       if (ownerMail)
         await commit([
           sql("INSERT INTO events VALUES(?,?)", event.id, Date.now()),
-          alertOwner(event.type, record),
+          alertOwner(event.type, parsed),
         ]);
       return;
     }

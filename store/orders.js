@@ -21,7 +21,7 @@ export async function start({
   getPlan,
   save,
 }) {
-  async function openPayment(request) {
+  async function openPayment(request, beforeRedirect) {
     const r = await request;
     const url = new URL(r.url);
     if (
@@ -30,6 +30,7 @@ export async function start({
         url.origin === location.origin &&
         url.pathname.startsWith("/practice/pay/"))
     ) {
+      beforeRedirect?.();
       location.assign(url.href);
     } else throw Error("Unexpected payment destination.");
   }
@@ -360,14 +361,22 @@ export async function start({
                 version: current.version,
                 agree: true,
               }),
+              () => {
+                if (!direct) {
+                  for (const id in cart) delete cart[id];
+                  save();
+                }
+                sessionStorage.removeItem(pending);
+              },
             );
-            if (!direct) {
-              for (const id in cart) delete cart[id];
-              save();
-            }
+          } catch (err) {
             sessionStorage.removeItem(pending);
-          } catch {
-            location.assign("/tracking/");
+            msg.innerHTML =
+              escape(
+                err?.message ||
+                  "Could not open checkout right now. Your request was saved.",
+              ) + ' <a href="/tracking/">Open order tracking →</a>';
+            button.disabled = false;
           }
           return;
         }
@@ -410,6 +419,7 @@ export async function start({
         expired: "Checkout expired",
         failed: "Payment failed",
         refund_review: "Refund under review",
+        disputed: "Under review",
       };
       const line = (k, v) =>
         `<div class="line row"><span>${escape(k)}</span><b>${escape(v)}</b></div>`;

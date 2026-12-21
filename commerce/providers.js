@@ -248,5 +248,6 @@ export function validMailId(id, live) {
   if (!/^m[pt][a-f0-9]{46}$/.test(id) || id[1] !== (live ? "p" : "t"))
     return false;
   const age = Date.now() - parseInt(id.slice(2, 14), 16);
-  return age >= 0 && age < 23 * 3600000;
+  // Allow minor isolate clock skew (up to 60s) inside the 23h idempotency window.
+  return age >= -60000 && age < 23 * 3600000;
 }

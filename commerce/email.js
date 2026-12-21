@@ -63,7 +63,7 @@ const escape = (s) =>
     .replaceAll('"', "&quot;");
 export function renderMail({ subject, body }, live) {
   if (live && subject.startsWith("NevaRed owner · "))
-    return { subject, text: body };
+    return { subject, text: body, reply_to: contact };
   const label = subject.split(" · ").slice(1, -1).join(" · ");
   const [title, intro] = copy[label] || ["An update on your request", label];
   const marker = "\nReview your request at ";

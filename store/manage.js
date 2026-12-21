@@ -21,7 +21,8 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
     `<button class="btn ghost" data-action="${name}">${label}</button>`;
   const submit = (name, label, fields) =>
     `<form class="adminRow" data-submit="${name}">${fields}<button class="btn">${label}</button></form>`;
-  const cents = (k, l, v) => input(k, l, v, "number");
+  const cents = (k, l, v) =>
+    `<label>${l}<input type="number" name="${k}" value="${esc(v)}" min="0" step="1" data-cents required><small data-cents-preview>${v === "" || v == null ? "" : "= " + dollars(Number(v) / 100)}</small></label>`;
   async function send(body = { action: "list" }) {
     dash.inert = true;
     try {
@@ -50,7 +51,8 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   };
   const skus = Object.keys(names).filter((x) => !Number(x) && x !== "custom");
   function batches(c) {
-    const id = $("#month")?.value || Object.keys(c.batches)[0],
+    const months = Object.keys(c.batches).filter((k) => k !== "made-to-order");
+    const id = $("#month")?.value || months[0] || "2027-02",
       b = c.batches[id] || { capacity: {}, used: {} };
     const rolling = c.batches["made-to-order"];
     return `<section class="row"><h2>Made-to-order NevaRed 8</h2>
@@ -95,6 +97,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
  ${o.direct ? "<strong>Direct checkout · No quote approval needed</strong>" : ""}
  ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
  ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
+ ${o.status === "disputed" ? "<p><strong>Hold fulfillment.</strong> Active Stripe dispute — review evidence and deadlines in Stripe Dashboard.</p>" : ""}
  ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
  ${
    order && !o.direct && o.street && ["received", "quoted"].includes(o.status)
@@ -186,7 +189,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   }
   function draw() {
     const c = data.settings;
-    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Activity", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
+    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode">' + ["closed", "test", "controlled", "open"].map((m) => `<option${c.mode === m ? " selected" : ""}>${m}</option>`).join("") + "</select></label>")}</details></div><div class=\"tabs adminRow\">${["Requests", "Activity", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id=\"adminBody\"></div>`;
     const body = $("#adminBody");
     if (view === "Activity") showInsights(body);
     else if (view === "Batches") body.innerHTML = batches(c);
@@ -261,6 +264,15 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
   }
+  dash.oninput = (e) => {
+    if (e.target.matches("[data-cents]")) {
+      const out = e.target.parentElement.querySelector("[data-cents-preview]");
+      const n = e.target.valueAsNumber;
+      if (out)
+        out.textContent =
+          Number.isFinite(n) && n >= 0 ? "= " + dollars(n / 100) : "";
+    }
+  };
   dash.onchange = (e) => {
     if (e.target.id === "month" && e.target.value)
       $("#adminBody").innerHTML = batches(data.settings);

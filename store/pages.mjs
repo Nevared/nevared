@@ -105,7 +105,13 @@ export const discoverable = (path) =>
     "preorder",
     "demo",
   ].includes(path);
-function page(path, title, desc, body, product) {
+const escAttr = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+function page(path, title, desc, body, product, extraSchema) {
   const descriptions = {
     agreement:
       "Review rental software activation, plan fees, merchant approval, support and data responsibilities for your NevaRed station.",
@@ -152,6 +158,8 @@ function page(path, title, desc, body, product) {
               returnPolicyCategory:
                 "https://schema.org/MerchantReturnNotPermitted",
               merchantReturnLink: "https://nevared.com/refunds/",
+              description:
+                "Full refund on cancellation anytime before shipment; no change-of-mind returns after shipment except as required by law.",
             },
             shippingDetails: {
               "@type": "OfferShippingDetails",
@@ -164,6 +172,15 @@ function page(path, title, desc, body, product) {
                 "@type": "DefinedRegion",
                 addressCountry: "US",
                 addressRegion: groundStates,
+              },
+              deliveryTime: {
+                "@type": "ShippingDeliveryTime",
+                handlingTime: {
+                  "@type": "QuantitativeValue",
+                  minValue: 0,
+                  maxValue: 60,
+                  unitCode: "DAY",
+                },
               },
             },
 
@@ -208,9 +225,15 @@ function page(path, title, desc, body, product) {
           email: contact.email,
           telephone: contact.phone,
         };
-  const meta = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...schema })}</script>`;
+  const meta =
+    `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...schema })}</script>` +
+    (extraSchema
+      ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...extraSchema })}</script>`
+      : "");
+  const safeTitle = escAttr(title);
+  const safeDesc = escAttr(desc);
   pages[path] =
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">${!path ? '<meta name="google-site-verification" content="nmrzJZGOeDDnmR8vRZ-0CSHOzw6IY6UY2AvqL1cLCsQ">' : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | NevaRed</title><meta name="description" content="${desc}"><meta name="robots" content="${discoverable(path) ? "index,follow,max-image-preview:large" : "noindex,nofollow"}"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:title" content="${title} | NevaRed"><meta property="og:description" content="${desc}"><meta property="og:image" content="${photo}"><meta property="og:url" content="${url}"><meta property="og:type" content="website">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">${!path ? '<meta name="google-site-verification" content="nmrzJZGOeDDnmR8vRZ-0CSHOzw6IY6UY2AvqL1cLCsQ">' : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${safeTitle} | NevaRed</title><meta name="description" content="${safeDesc}"><meta name="robots" content="${discoverable(path) ? "index,follow,max-image-preview:large" : "noindex,nofollow"}"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:site_name" content="NevaRed"><meta property="og:title" content="${safeTitle} | NevaRed"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="${photo}"><meta property="og:image:alt" content="${safeTitle}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${safeTitle} | NevaRed"><meta name="twitter:description" content="${safeDesc}"><meta name="twitter:image" content="${photo}">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
 }
 const stationLink = (s) => "/stations/" + s + "/";
 const cards = (list, cols = 3) =>
@@ -791,10 +814,22 @@ page(
     head("Support", "Frequently asked questions") + faq(questions),
     "narrow",
   ),
+  undefined,
+  {
+    "@type": "FAQPage",
+    mainEntity: questions.map(([name, answer]) => ({
+      "@type": "Question",
+      name,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: answer.replace(/<[^>]+>/g, ""),
+      },
+    })),
+  },
 );
 const articles = {
   about: [
-    "About NevaRed",
+    "About us",
     "Power bank rentals for independent operators and US venues",
     "Choose a station by available space, peak demand and return capacity. You arrange the location and own the hardware you purchase. We help review kit compatibility, shipping and support options.",
     "How we work",

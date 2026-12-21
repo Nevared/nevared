@@ -7,7 +7,6 @@ const stations = new Map(config.stations.map((s) => [String(s.slots), s]));
 function matchesStation(line) {
   const station = stations.get(line.sku);
   if (!station || station.listed === false) return false;
-  if (line.sku === "4") return station.preorder * 100 === line.price;
   if (line.sku !== "8" || !line.plan || line.custom) return false;
   const current = equipment(config, 8, line.qty, line.plan);
   return (
