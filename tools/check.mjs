@@ -142,6 +142,11 @@ for (const landmark of [
   assert(read("index.html").includes(landmark), landmark);
 }
 assert.equal(stations[0].slots, 8);
+assert.match(
+  read("index.html"),
+  /<meta name="google-site-verification" content="[a-zA-Z0-9_-]+">/,
+);
+assert(!read("stations/8/index.html").includes("Get a free quote"));
 assert.equal(config.softwarePercent, 10);
 assert.equal(stations[0].preorder, config.plans.starter.totals[1]);
 assert.equal(config.softwarePercent, config.plans.standard.commission);

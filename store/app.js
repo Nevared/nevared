@@ -149,6 +149,16 @@ for (const form of all(".add")) {
       if (form.elements.plan)
         url.searchParams.set("plan", form.elements.plan.value);
       quote.href = url.href;
+      if (id === "8") {
+        const selected = equipment(
+          prices,
+          8,
+          form.elements.qty.valueAsNumber,
+          form.elements.plan.value,
+        );
+        quote.hidden = !selected;
+        quote.textContent = selected?.total ? "Buy Now" : "Request a quote";
+      }
     });
   }
   if (id === "8" && $("#selectedCost")) {
