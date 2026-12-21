@@ -170,16 +170,50 @@ export async function handle(
       if (env.MAIL_KEY) waitUntil(api.flush());
       return json({ received: true });
     }
-    if (cron) return json(await api.sweep());
+    if (cron) {
+      try {
+        const result = await api.sweep();
+        await api.insights.pulse(result.errors.length);
+        return json(result);
+      } catch (error) {
+        await api.insights.pulse(1);
+        throw error;
+      }
+    }
     const route = path.slice(5);
     if (
-      !["catalog", "request", "manage", "checkout", "customer"].includes(route)
+      ![
+        "catalog",
+        "request",
+        "manage",
+        "checkout",
+        "customer",
+        "activity",
+      ].includes(route)
     )
       return json({ error: "Unknown action." }, 404);
-    await api.limit(req.headers.get("cf-connecting-ip") || "local", route);
+    if (
+      route === "activity" &&
+      (req.headers.get("sec-gpc") === "1" || req.headers.get("dnt") === "1")
+    )
+      return json({ counted: false });
+    if (
+      (await api.limit(
+        req.headers.get("cf-connecting-ip") || "local",
+        route,
+      )) === false
+    )
+      return json({ counted: false });
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object" || Array.isArray(data))
       throw new Input("Invalid body.");
+    if (route === "activity") {
+      if (!(await api.insights.count(data)))
+        return json({ error: "Unknown event." }, 400);
+      return json({ counted: true });
+    }
+    if (route === "manage" && data.action === "insights")
+      return json(await api.insights.report());
     let result = {};
     if (route === "catalog") {
       const c = await api.settings();
@@ -187,7 +221,15 @@ export async function handle(
         mode: c.mode,
         staging: !production,
         batches: Object.entries(c.batches)
-          .filter(([id, b]) => b.enabled || id === "2027-02")
+          .filter(
+            ([id, b]) =>
+              b.enabled ||
+              (id === "2027-02" && !c.batches["made-to-order"]?.enabled),
+          )
+          .sort(
+            ([a], [b]) =>
+              Number(b === "made-to-order") - Number(a === "made-to-order"),
+          )
           .map(([month, b]) => ({
             month,
             start: b.enabled ? b.start : "",

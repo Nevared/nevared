@@ -1,3 +1,4 @@
+import { insights } from "./insights.js";
 import { initialize } from "./storage.js";
 import { random, hash, gateway, verify } from "./providers.js";
 import {
@@ -8,8 +9,14 @@ import {
   quoteSnapshot,
 } from "./payments.js";
 import { delivery } from "./delivery.js";
-import { validDate, lane } from "./shipping.js";
-import { policies, extras, equipment } from "../store/catalog.js";
+import { validDate, lane, preorderDeadline } from "./shipping.js";
+import {
+  policies,
+  extras,
+  equipment,
+  bundle,
+  deliveryRoute,
+} from "../store/catalog.js";
 import config from "./pricing.cjs";
 export class Input extends Error {
   constructor(message, status = 400) {
@@ -122,9 +129,13 @@ export async function engine(env, origin, provider = gateway(env)) {
               (l.price ? " · " + amounts(l.price * l.qty) : " · Custom quote"),
           )
           .join(", ") +
-        "\nTarget batch " +
-        o.batch +
+        (o.batch === "made-to-order"
+          ? "\nMade to order. We ship within two months of payment. Carrier transit time is additional."
+          : "\nTarget batch " + o.batch) +
         "\nPayment processing is separate from rental commission.\n";
+    if (o.freeGround && o.total == null)
+      body +=
+        "Standard ground shipping is free. We’ll confirm the sales tax and total before you pay.\n";
     if (o.total != null)
       body +=
         "Total " +
@@ -202,6 +213,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       id,
       bucket + 3,
     ).first();
+    if (route === "activity" && result.hits > 60) return false;
     check(
       result.hits <= (route === "request" ? 8 : 65),
       "Please wait one minute before trying again.",
@@ -225,6 +237,25 @@ export async function engine(env, origin, provider = gateway(env)) {
         /^\d{5}(-\d{4})?$/.test(o.zip) && /^[A-Z]{2}$/.test(o.state),
         "Enter a US ZIP and two-letter state code.",
       );
+  }
+  function applyShipping(o) {
+    const eligible =
+      o.batch === "made-to-order" &&
+      o.lines.length === 1 &&
+      o.lines[0].sku === "8" &&
+      bundle(config, { 8: o.lines[0].qty }, o.lines[0].plan);
+    if (eligible) {
+      const route = deliveryRoute(config, o);
+      check(
+        route !== "mismatch",
+        "Check that the delivery state matches the ZIP code.",
+      );
+      if (route !== "quote") {
+        o.freeGround = true;
+        o.suggested = 0;
+        o.taxReview = route === "tax";
+      }
+    }
   }
   async function request(data) {
     // Retries reuse a browser-generated 192-bit nonce. Only a verifier and
@@ -295,7 +326,9 @@ export async function engine(env, origin, provider = gateway(env)) {
       check(
         data.agree === true &&
           data.terms === policies &&
-          Object.hasOwn(c.batches, data.batch),
+          typeof data.batch === "string" &&
+          Object.hasOwn(c.batches, data.batch) &&
+          (data.batch !== "made-to-order" || c.batches[data.batch].enabled),
         "Check your batch and accept the terms.",
       );
       o.batch = data.batch;
@@ -357,8 +390,47 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       if (rates.every((n) => n !== null))
         o.suggested = rates.reduce((n, r, i) => n + r * o.lines[i].qty, 0);
-    } else check(o.message);
-    const subject = o.kind === "order" ? "Quote requested" : "Request received";
+      if (o.street) applyShipping(o);
+      if (data.purchase) {
+        const item = bundle(config, data.cart, data.plan);
+        check(
+          nonce &&
+            item &&
+            o.freeGround &&
+            o.batch === "made-to-order" &&
+            data.subtotal === item.total * 100 &&
+            data.purchase === (o.taxReview ? "tax" : "card"),
+          "Check the address, plan and order total before continuing.",
+          409,
+        );
+        o.shipping = 0;
+        if (!o.taxReview) {
+          o.direct = true;
+          o.tax = 0;
+          o.total = item.total * 100;
+          o.batchRevision = c.batches[o.batch].revision;
+          o.quoteTerms =
+            o.lines[0].name +
+            " · Free standard ground shipping · Ships within two months of payment, plus transit.";
+          o.status = "quoted";
+          check(
+            canPay(o, c),
+            "Online payment is paused. Refresh to request a quote.",
+            409,
+          );
+        }
+      }
+    } else {
+      check(!data.purchase);
+      check(o.message);
+    }
+    const subject = o.direct
+      ? "Checkout ready"
+      : o.taxReview
+        ? "Sales tax review requested"
+        : o.kind === "order"
+          ? "Quote requested"
+          : "Request received";
     o.history.push([o.created, subject]);
     try {
       await commit([
@@ -420,11 +492,15 @@ export async function engine(env, origin, provider = gateway(env)) {
       respondBy,
       tracking,
       version,
+      terms: o.terms,
+      direct: !!o.direct,
+      freeGround: !!o.freeGround,
+      taxReview: !!o.taxReview,
       needsAddress: o.kind === "order" && !o.street && o.status === "received",
       zip: o.zip,
       quoteTerms: o.quoteTerms,
       accepted: o.accepted,
-      originalEnd: o.agreement?.end,
+      originalEnd: o.originalEnd ?? o.agreement?.end,
       resume: canContinue(o, c),
       pay: canPay(o, c),
       mode: c.mode,
@@ -446,6 +522,17 @@ export async function engine(env, origin, provider = gateway(env)) {
         c.mode === "closed" || enabled(c),
         "The environment has not been authorized for this payment mode.",
       );
+    } else if (f.action === "madeToOrder") {
+      const previous = c.batches["made-to-order"];
+      check(
+        typeof f.enabled === "boolean" && f.enabled !== !!previous?.enabled,
+      );
+      c.batches["made-to-order"] = {
+        enabled: f.enabled,
+        revision: (previous?.revision ?? 0) + 1,
+        used: previous?.used ?? {},
+        capacity: {},
+      };
     } else if (f.action === "batch") {
       const id = txt(f.month, 7);
       check(validDate(id + "-01") && id >= "2027-02");
@@ -486,7 +573,9 @@ export async function engine(env, origin, provider = gateway(env)) {
     await commit(saveSettings(c));
   }
   async function admin(f) {
-    if (["batch", "mode", "pause", "accessory"].includes(f.action))
+    if (
+      ["batch", "mode", "pause", "accessory", "madeToOrder"].includes(f.action)
+    )
       return configure(f);
     if (f.action === "retryMail") {
       check(
@@ -514,14 +603,27 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       const b = c.batches[o.batch];
       check(
-        b.enabled && b.cutoff > date(),
+        b.enabled && (o.batch === "made-to-order" || b.cutoff > date()),
         "Set the confirmed batch window first.",
       );
       o.batchRevision = b.revision;
       o.start = b.start;
       o.end = b.end;
+      check(!o.direct, "Online checkout totals cannot be changed.");
       o.shipping = integer(f.shipping);
       o.tax = integer(f.tax);
+      check(
+        !o.freeGround || o.shipping === 0,
+        "Shipping is free for this order.",
+      );
+      check(
+        !(
+          o.country === "US" &&
+          config.shipping.manualTaxStates.includes(o.state) &&
+          o.batch === "made-to-order"
+        ) || o.tax > 0,
+        "Verify and enter the Florida sales tax before approving.",
+      );
       check(
         o.shipping > 0 ||
           (config.shipping.freeApproved && o.suggested === 0) ||
@@ -597,10 +699,11 @@ export async function engine(env, origin, provider = gateway(env)) {
     o.accepted = Date.now();
     o.paymentMode = c.mode;
     o.agreement = quoteSnapshot(o);
-    o.expires = Math.min(
-      Math.floor(o.accepted / 1000) + 3600,
-      Date.parse(b.cutoff + "T00:00:00Z") / 1000,
-    );
+    const sessionEnd = Math.floor(o.accepted / 1000) + 3600;
+    o.expires =
+      o.batch === "made-to-order"
+        ? sessionEnd
+        : Math.min(sessionEnd, Date.parse(b.cutoff + "T00:00:00Z") / 1000);
     check(
       o.expires * 1000 - o.accepted >= 1860000,
       "Too close to the cutoff to start a secure checkout.",
@@ -648,13 +751,27 @@ export async function engine(env, origin, provider = gateway(env)) {
     o.status = status;
     return save(o, label, c, event);
   }
-  async function settle(o, s, event) {
+  async function settle(o, s, event, eventTime) {
     check(o.session && sessionMatches(o, s, live), "Session mismatch.", 409);
     if (o.status !== "pending") return;
     if (s.payment_status === "paid" && s.status === "complete") {
       check(/^pi_/.test(s.payment_intent));
       o.status = "paid";
       o.intent = s.payment_intent;
+      if (o.batch === "made-to-order") {
+        // Use the signed payment time. Reconciliation without an event uses
+        // the earlier checkout date so delayed delivery cannot extend shipping.
+        const stamp = eventTime * 1000;
+        const base = new Date(
+          Number.isSafeInteger(stamp) &&
+            stamp >= o.accepted - 1000 &&
+            stamp <= Date.now()
+            ? stamp
+            : o.accepted,
+        );
+        o.start = base.toISOString().slice(0, 10);
+        o.originalEnd = o.end = preorderDeadline(base);
+      }
       return save(o, "Payment received · Order confirmed", null, event);
     }
     if (s.status === "expired" && s.payment_status === "unpaid")
@@ -794,6 +911,7 @@ export async function engine(env, origin, provider = gateway(env)) {
       );
       if (rates.every((n) => n !== null))
         o.suggested = rates.reduce((n, r, i) => n + r * o.lines[i].qty, 0);
+      applyShipping(o);
       await save(o, "Delivery address received");
       return status(f.key);
     }
@@ -874,7 +992,7 @@ export async function engine(env, origin, provider = gateway(env)) {
         );
         return release(o, "failed", "Payment failed", event.id);
       }
-      await settle(o, item, event.id);
+      await settle(o, item, event.id, event.created);
     } else if (
       ["refund.updated", "refund.created", "refund.failed"].includes(
         event.type,
@@ -960,6 +1078,7 @@ export async function engine(env, origin, provider = gateway(env)) {
     };
   }
   return {
+    insights: insights(sql),
     limit,
     settings,
     request,

@@ -1,10 +1,10 @@
 # NevaRed V3 • Owner’s launch guide
 
-**Public manual quotes only since December 15, 2026.** [Cloudflare preview](https://v3.nevared.pages.dev/) · [Private source](https://github.com/Nevared/nevared/tree/v3) · [Existing public site](https://nevared.com/)
+**NevaRed 8 direct checkout • December 20, 2026.** [Live ordering guide](STRIPE-SETUP.md#handling-a-paid-order) · [Cloudflare preview](https://v3.nevared.pages.dev/) · [Public site](https://nevared.com/)
 
 ## Current public operation
 
-Use [the public manager](https://nevared.com/manage/) and the private production-manager.txt file in .local/v3/ on the business Mac. Check Requests and use Customer update to post replies. The buyer needs their tracking key. Automatic transactional emails are active. Live payments remain off. Production D1 is already bound separately as nevared-v3-production. The configuration and activation steps below are for future authorized changes or recovery.
+Use the [public manager](https://nevared.com/manage/) and the private production-manager.txt file in .local/v3/ on the business Mac. Production uses its own D1 database, Stripe checkout, [transactional email](TRANSACTIONAL-EMAIL.md) and five-minute reconciliation Worker. The configuration instructions below are for testing or recovery. Do not replace working credentials or duplicate the webhook.
 
 ## Review staging on the Mac or phone
 
@@ -14,10 +14,10 @@ After unlocking, open [/manage/](https://v3.nevared.pages.dev/manage/) and use `
 
 ## How a sale works
 
-1. A guest requests a quote directly or builds a cart. Collect the postal code first. The guest can then add a full address in private tracking. Exact freight and quote approval require that address. No money changes hands. The tracking key is unique to that record. Use Requests and Customers to review inquiries and post updates. Replies are visible in tracking even while mail is disabled.
-2. Verify the kit, documentation, written warranty, battery shipping, stock, delivery destination and tax. Record the approved kit and terms in the quote. Review any address change as a new request. Enter verified freight and tax **in cents**. These amounts require manual review. The site has no automated tax or carrier service. Free ground requires an approved exact lane and separate approval in pricing.json.
-3. In Batches, select or add a month, enter confirmed quantities, cutoff and dispatch dates, and enable it for quotes. Cutoff and delay consent deadlines are exclusive at 00:00 UTC. Dispatch end is inclusive. February 2027 is only a target. Keep capacity at zero until the equipment is allocated. Set accessory unit prices in cents and separate inventory only for approved SKUs. A price of zero disables payment for that item. Quote only for 12–48 slots and custom configurations. Destinations outside the contiguous states and DC require separate handling.
-4. Approve the total. The buyer reviews fees, final terms, total and dispatch window before Stripe. Stock is reserved atomically at checkout. A one-hour Checkout Session handles the card. A successful browser return alone never marks an order paid. Check the processor ID, amount, currency and status in both systems before releasing equipment.
+1. Customers can buy 1, 3, 5 or 10 NevaRed 8 stations on Starter or Standard through Buy Now or the cart. Review kit, carrier eligibility, warranty and supply before offering a configuration. Mixed and custom orders, larger stations and destinations outside the supported ground area require a quote.
+2. Standard ground shipping is free for eligible NevaRed 8 bundles to contiguous US and DC street addresses. Florida sales tax is automatic for direct purchases. The buyer selects their delivery county if the ZIP crosses county lines. Follow up on exceptions before dispatch. A changed address requires a fresh total.
+3. Eligible non-Florida orders continue directly to Stripe at the catalog total. The owner currently identifies only Florida for collection. Stripe Tax is disabled. The storefront computes Florida tax. Reassess the collection states when obligations change. The customer can return to their private tracking link after a cancellation or interruption.
+4. The active shipping option is made to order with dispatch within two calendar months of payment, plus transit. Leave legacy monthly batches disabled unless separately needed. A one-hour Checkout Session handles payment. A browser redirect alone never marks an order paid. Check status, processor ID, amount and currency in Stripe and the manager before releasing equipment.
 5. Record the carrier and tracking number during the confirmed window. Before a delay, propose a new dispatch deadline and a consent deadline no later than the original end. Monitor inbox delivery, replies and deadlines. If consent fails, cancel and refund. The reconciliation job also requests a refund on timeout. Check processor completion. A failed refund needs manual investigation. Shipped returns, partial refunds, disputes and external adjustments need human handling. Do not issue a second refund while one is pending.
 6. Load older records before exporting. The CSV covers loaded rows with UTC epoch milliseconds, amounts in cents and processor IDs. Keep it private. Sign out. Reconcile sales, refunds, taxes and payouts against Stripe independently.
 

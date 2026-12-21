@@ -208,6 +208,9 @@ try {
     );
     await click("#login button");
     await p.locator("#results article").first().waitFor();
+    await click('[data-tab="Activity"]');
+    await p.getByRole("heading", { name: "Store activity" }).waitFor();
+    assert.match(await val("#adminBody"), /Equipment quote requests/);
     await click('[data-tab="Customers"]');
     assert.match(await val("#adminBody"), /qa@example.invalid/);
     await click('[data-tab="Batches"]');

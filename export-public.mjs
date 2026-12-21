@@ -26,6 +26,7 @@ fs.mkdirSync(out + "downloads", { recursive: true });
 for (const file of [
   ...stations.map((s) => "nevared-" + s.slots + ".pdf"),
   "venue-guide.pdf",
+  ...["venue", "service", "equipment"].map((key) => "" + key + "-schedule.pdf"),
 ])
   copy("store/downloads/" + file, "downloads/" + file);
 fs.mkdirSync(out + "media", { recursive: true });
@@ -89,6 +90,10 @@ fs.writeFileSync(
   "export default " +
     JSON.stringify({
       plans: config.plans,
+      shipping: {
+        freeApproved: config.shipping.freeApproved,
+        manualTaxStates: config.shipping.manualTaxStates,
+      },
       upgrade: config.upgrade,
       stations: stations.map(({ future, ...item }) => item),
       softwarePercent,

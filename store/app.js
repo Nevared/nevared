@@ -4,10 +4,12 @@ import {
   dollars,
   extras,
   equipment,
+  bundle,
   showStationRate,
 } from "./catalog.js";
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)];
+$("[data-print]")?.addEventListener("click", () => window.print());
 const params = new URLSearchParams(location.search);
 const escape = (x) =>
   String(x ?? "").replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";");
@@ -19,6 +21,18 @@ for (const p of prices.stations) {
 }
 const stat = (type, sku) => {
   if (navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
+  if (
+    !["quote_request", "purchase"].includes(type) &&
+    !["/manage/", "/tracking/"].includes(location.pathname)
+  )
+    fetch("/api/activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type }),
+      credentials: "same-origin",
+      referrerPolicy: "no-referrer",
+      keepalive: true,
+    }).catch(() => {});
   window.dispatchEvent(
     new CustomEvent("nevared:event", {
       detail: {
@@ -142,6 +156,12 @@ for (const form of all(".add")) {
     form.oninput = () => {
       const qty = form.elements.qty.valueAsNumber;
       const item = equipment(prices, 8, qty, form.elements.plan.value);
+      const buy = $("#productBuy");
+      if (buy) {
+        buy.hidden = !item;
+        buy.textContent = item?.total ? "Buy Now" : "Request a quote";
+        buy.href = "/quote/?plan=" + form.elements.plan.value + "&qty=" + qty;
+      }
       $("#selectedCost").textContent = !item
         ? "Check quantity"
         : item.total
@@ -240,9 +260,12 @@ if ($("#cart")) {
           }${!price || +id > 8 ? " · Quote" : ""}<button data-remove="${id}">Remove</button></div><input type="number" aria-label="${names[id]} quantity" min="1" max="999" value="${q}" data-qty="${id}"><b>${price ? dollars(q * price) : "By quote"}</b></div>`;
         })
         .join("");
+    const item = bundle(prices, cart, selectedPlan);
+    const action = $('#cartActions a[href="/checkout/"]');
+    if (action) action.textContent = item ? "Checkout →" : "Request a quote →";
     $("#cart").innerHTML = rows
       ? rows +
-        `<div class="line sum"><b>Listed hardware estimate</b><b>${sum ? dollars(sum) : "By quote"}</b></div><p class="note">Excludes unpriced items, shipping and tax. Final configuration and charges require review.</p>`
+        `<div class="line sum"><b>${item ? "Subtotal" : "Listed hardware estimate"}</b><b>${sum ? dollars(sum) : "By quote"}</b></div>${item ? '<div class="line groundLine"><span>Standard shipping</span><b>Free</b></div><p class="note">Contiguous US street addresses only. Florida sales tax is reviewed before payment.</p>' : '<p class="note">Excludes unpriced items, shipping and tax. Final configuration and charges require review.</p>'}`
       : '<p>Your cart is empty. <a href="/stations/">Shop stations</a></p>';
     if ($("#cartPlan"))
       $("#cartPlan").onchange = (e) => {
@@ -251,6 +274,7 @@ if ($("#cart")) {
         draw();
       };
     for (const e of all("#cartActions,#order")) e.hidden = !rows;
+    $("#order")?.dispatchEvent(new Event("cartchange"));
     for (const e of all("[data-remove]"))
       e.onclick = () => {
         delete cart[e.dataset.remove];
@@ -813,6 +837,7 @@ if ($("#login")) await import("./manage.js").then((m) => m.start(common));
 
 for (const b of all("#login button,#track button")) b.disabled = false;
 document.body.dataset.ready = "true";
+stat("page_view");
 const quantity = $("#bundleQty");
 if (quantity) {
   const update = () => {
@@ -847,6 +872,7 @@ if (quantity) {
       set("saving", item?.savings != null ? dollars(item.savings) : "—");
       const link = card.querySelector("a");
       link.hidden = !valid;
+      link.textContent = item?.total ? "Buy Now →" : "Request a quote →";
       link.href = "/quote/?plan=" + plan + "&qty=" + qty;
     }
   };

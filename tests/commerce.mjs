@@ -88,7 +88,13 @@ async function fixture(cap = 1) {
       id,
       version: 1,
       action: "quote",
-      shipping: 2000,
+      shipping:
+        data.batch === "made-to-order" &&
+        data.cart[8] &&
+        Object.keys(data.cart).length === 1 &&
+        prices.plans[data.plan].totals[data.cart[8]]
+          ? 0
+          : 2000,
       tax: 1000,
       reviewed: true,
       reply: "Reviewed test kit",
@@ -105,6 +111,7 @@ async function fixture(cap = 1) {
       raw = JSON.stringify({
         id,
         type,
+        created: t,
         livemode: false,
         data: { object: item },
       });
@@ -934,6 +941,80 @@ test("production sends once for a replayed request and cannot use preview keys",
   assert.equal(calls.length, 1);
 });
 
+test("Made-to-order shipping follows payment, including month-end, cancellation, and missed dispatch", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-20T15:00:00Z"),
+  });
+  const { a, setup, quote, pay, calls, signed, sessions } = await fixture();
+  const batch = "made-to-order";
+  const buyer = { ...order, batch, plan: "standard", cart: { 8: 10 } };
+  await assert.rejects(a.request(buyer));
+  await setup({ action: "madeToOrder", enabled: true });
+  const old = await quote(buyer);
+  assert.equal(old.end, undefined);
+  assert.equal(old.total, 950000);
+  assert.equal(old.pay, true);
+  await setup({ action: "madeToOrder", enabled: false });
+  await setup({ action: "madeToOrder", enabled: true });
+  await assert.rejects(a.checkout(old.key, old.version, true));
+  const first = await quote(buyer),
+    second = await quote(buyer);
+  t.mock.timers.setTime(Date.parse("2026-12-30T23:55:00Z"));
+  await a.checkout(first.key, first.version, true);
+  const s = sessions["cs_test_" + first.id];
+  Object.assign(s, {
+    status: "complete",
+    payment_status: "paid",
+    payment_intent: "pi_made",
+  });
+  t.mock.timers.tick(600000);
+  await signed(s, "evt_first");
+  const paid = await a.status(first.key);
+  assert.equal(paid.start, "2026-12-31");
+  assert.equal(paid.end, "2027-02-28");
+  assert.equal(
+    (await a.list()).orders.find((o) => o.id === first.id).agreement
+      .dispatchMonthsFromPayment,
+    2,
+  );
+  t.mock.timers.setTime(Date.parse("2027-01-01T13:00:00Z"));
+  await signed(s, "evt_again");
+  assert.equal((await a.status(first.key)).end, paid.end);
+  await pay(second);
+  assert.equal((await a.status(second.key)).end, "2027-03-01");
+  assert.equal((await a.settings()).batches[batch].used[8], 20);
+  await a.customer({ key: second.key, action: "cancel" });
+  assert.equal((await a.settings()).batches[batch].used[8], 10);
+  t.mock.timers.setTime(Date.parse("2027-03-01T12:00:00Z"));
+  await a.sweep();
+  assert.equal((await a.status(first.key)).status, "refunded");
+  assert.equal(calls.refund, 2);
+  assert.equal((await a.settings()).batches[batch].used[8], 0);
+});
+test("Made-to-order quotes keep unlisted quantities and larger stations out of checkout", async () => {
+  const { setup, a, quote, calls } = await fixture();
+  const batch = "made-to-order";
+  await setup({ action: "madeToOrder", enabled: true });
+  for (const cart of [{ 12: 1 }, { 8: 1, 12: 1 }]) {
+    const x = await quote({ ...order, cart, batch });
+    assert.equal(x.pay, false);
+    await assert.rejects(a.checkout(x.key, x.version, true));
+  }
+  const { id, key } = await a.request({ ...order, batch, cart: { 8: 7 } });
+  await a.admin({
+    action: "quote",
+    id,
+    version: 1,
+    shipping: 500,
+    tax: 100,
+    reviewed: true,
+    reply: "Custom order",
+    custom: { 8: 100000 },
+  });
+  assert.equal((await a.status(key)).pay, false);
+  assert.equal(calls.create, 0);
+});
 test("a preorder cannot enter checkout beyond two calendar months", async () => {
   const { preorderDeadline } = await import("../commerce/shipping.js");
   assert.equal(preorderDeadline(new Date("2026-12-31")), "2027-02-28");
@@ -1122,4 +1203,282 @@ test("Unlisted products stay unavailable even if the host retains old assets", a
     "/downloads/nevared-8.pdf",
   ])
     assert.equal((await get(path)).status, 200, path);
+});
+test("Manager-only aggregate counts respect privacy and distinguish scheduled work", async () => {
+  const { a, env, quote } = await fixture();
+  const origin = "http://127.0.0.1:4533";
+  const admin = "X".repeat(48),
+    job = "J".repeat(48);
+  env.PREVIEW_ADMIN_DIGEST = await hash(admin);
+  env.JOB_DIGEST = await hash(job);
+  const post = (path, data, token = "", headers = {}) =>
+    handle(
+      new Request(origin + "/api/" + path, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          authorization: "Bearer " + token,
+          ...headers,
+        },
+        body: JSON.stringify(data),
+      }),
+      env,
+      null,
+      () => {},
+      true,
+    );
+  assert.equal((await post("manage", { action: "insights" })).status, 401);
+  assert.equal((await post("activity", { type: "purchase" })).status, 400);
+  assert.equal(
+    (
+      await post("activity", {
+        type: "page_view",
+        email: "demo@example.invalid",
+      })
+    ).status,
+    400,
+  );
+  const body = { type: "demo_start" };
+  assert.deepEqual(
+    await (await post("activity", body, "", { "sec-gpc": "1" })).json(),
+    { counted: false },
+  );
+  assert.deepEqual(
+    await (await post("activity", body, "", { dnt: "1" })).json(),
+    { counted: false },
+  );
+  env.DB.prepare("INSERT INTO activity VALUES(1,'demo_start',99)").run();
+  await Promise.all([post("activity", body), post("activity", body)]);
+  assert.deepEqual(
+    env.DB.prepare("SELECT type,hits FROM activity")
+      .all()
+      .results.map((r) => ({ ...r })),
+    [{ type: "demo_start", hits: 2 }],
+  );
+  await quote();
+  const read = async () =>
+    await (await post("manage", { action: "insights" }, admin)).json();
+  const r = await read();
+  assert.equal(r.orders.quotes, 1);
+  assert.equal(r.orders.paid, 0);
+  assert.equal(r.counts.demo_start, 2);
+  assert.equal(r.last, null);
+  assert.doesNotMatch(JSON.stringify(r), /example|NR-|@/i);
+  assert.equal((await post("maintenance", {}, job)).status, 200);
+  assert.equal((await read()).last.errors, 0);
+  env.DB.close();
+});
+
+test("Stripe Checkout and refunds match every approved NevaRed 8 plan and bundle", async () => {
+  const { a, quote, pay, signed, calls, env, provider } = await fixture(10);
+  const requests = [];
+  const client = gateway(env, async (url, init) => {
+    requests.push({ path: new URL(url).pathname, ...init });
+    return Response.json({ id: "simulated" });
+  });
+  const { create, refund } = provider;
+  provider.create = async (o) => {
+    await client.create(o);
+    return create(o);
+  };
+  provider.refund = async (o) => {
+    await client.refund(o);
+    return refund(o);
+  };
+  for (const [plan, terms] of Object.entries(prices.plans)) {
+    for (const [count, subtotal] of Object.entries(terms.totals)) {
+      const qty = Number(count);
+      const x = await quote({ ...order, plan, cart: { 8: qty }, total: 1 });
+      const session = await pay(x);
+      const checkout = requests.shift();
+      assert.equal(checkout.path, "/v1/checkout/sessions");
+      const form = checkout.body;
+      assert.equal(form.get("mode"), "payment");
+      assert.equal(form.get("client_reference_id"), x.id);
+      assert.equal(form.get("line_items[0][price_data][product_data][name]"),
+        `NevaRed 8 · ${terms.name} · ${terms.commission}% rental commission`);
+      const lines = [0, 1, 2].map((n) => {
+        const base = `line_items[${n}]`;
+        assert.equal(form.get(base + "[price_data][currency]"), "usd");
+        return [Number(form.get(base + "[quantity]")), Number(form.get(base + "[price_data][unit_amount]"))];
+      });
+      assert.deepEqual(lines, [[qty, subtotal * 100 / qty], [1, 2000], [1, 1000]]);
+      assert.equal(form.has("line_items[3][quantity]"), false);
+      const amount = lines.reduce((sum, [q, price]) => sum + q * price, 0);
+      assert.equal(session.amount_total, amount);
+      await signed(session, "evt_retry_" + x.id);
+      assert.equal((await a.status(x.key)).status, "paid");
+      assert.equal((await a.settings()).batches[order.batch].used[8], qty);
+      await a.customer({ key: x.key, action: "cancel" });
+      await a.customer({ key: x.key, action: "cancel" });
+      const reversal = requests.shift();
+      assert.equal(reversal.path, "/v1/refunds");
+      assert.equal(reversal.body.get("amount"), String(amount));
+      assert.equal(reversal.body.get("payment_intent"), session.payment_intent);
+      assert.equal((await a.status(x.key)).status, "refunded");
+      assert.equal((await a.settings()).batches[order.batch].used[8], 0);
+      assert.equal(requests.length, 0);
+    }
+  }
+  assert.equal(calls.create, 8);
+  assert.equal(calls.refund, 8);
+});
+
+const directOrder = {
+  ...order,
+  batch: "made-to-order",
+  state: "GA",
+  zip: "30303",
+  city: "Atlanta",
+  street: "101 Example Street",
+  purchase: "card",
+  subtotal: 84900,
+  nonce: "a".repeat(48),
+};
+test("Every listed bundle goes directly to one payment at the server price with zero shipping", async () => {
+  const { a, setup, calls, sessions, signed } = await fixture();
+  await setup({ action: "madeToOrder", enabled: true });
+  let n = 0;
+  for (const [plan, p] of Object.entries(prices.plans))
+    for (const [qty, total] of Object.entries(p.totals)) {
+      const request = {
+        ...directOrder,
+        plan,
+        cart: { 8: Number(qty) },
+        subtotal: total * 100,
+        nonce: (++n).toString().padStart(48, "0"),
+        shipping: 99,
+        tax: 99,
+        total: 1,
+      };
+      const x = await a.request(request);
+      assert.deepEqual(await a.request(request), x);
+      const o = await a.status(x.key);
+      assert(o.direct && o.pay && o.freeGround);
+      assert.deepEqual([o.shipping, o.tax, o.total], [0, 0, total * 100]);
+      await assert.rejects(a.checkout(x.key, o.version, false));
+      await assert.rejects(
+        a.admin({
+          id: o.id,
+          version: o.version,
+          action: "quote",
+          reviewed: true,
+          shipping: 0,
+          tax: 1,
+          reply: "changed",
+        }),
+      );
+      await a.checkout(x.key, o.version, true);
+      await assert.rejects(a.checkout(x.key, o.version, true));
+      const s = sessions["cs_test_" + o.id];
+      assert.equal(s.amount_total, total * 100);
+      Object.assign(s, {
+        payment_status: "paid",
+        status: "complete",
+        payment_intent: "pi_direct" + n,
+      });
+      await signed(s, "evt_direct" + n);
+      assert.equal((await a.status(x.key)).status, "paid");
+    }
+  assert.equal(calls.create, 8);
+});
+test("Florida requires reviewed tax and zero shipping before checkout", async () => {
+  const { a, setup, calls } = await fixture();
+  await setup({ action: "madeToOrder", enabled: true });
+  const req = {
+    ...directOrder,
+    ...order,
+    batch: "made-to-order",
+    purchase: "tax",
+  };
+  await assert.rejects(a.request({ ...req, purchase: "card" }));
+  const x = await a.request(req),
+    o = await a.status(x.key);
+  assert(o.taxReview && !o.pay && o.freeGround && !o.needsAddress);
+  await assert.rejects(a.checkout(x.key, o.version, true));
+  const accept = {
+    action: "quote",
+    id: x.id,
+    version: o.version,
+    shipping: 0,
+    tax: 5943,
+    reply: "Test kit",
+    reviewed: true,
+  };
+  await assert.rejects(a.admin({ ...accept, tax: 0 }), /sales tax/);
+  await assert.rejects(a.admin({ ...accept, shipping: 50 }), /free/);
+  await a.admin(accept);
+  const approved = await a.status(x.key);
+  assert(approved.pay);
+  assert.deepEqual(
+    [approved.shipping, approved.tax, approved.total],
+    [0, 5943, 90843],
+  );
+  await a.checkout(x.key, approved.version, true);
+  assert.equal(calls.create, 1);
+});
+test("Direct checkout rejects ineligible carts, blocked addresses, stale totals and a paused store", async () => {
+  const { a, setup, calls } = await fixture();
+  await setup({ action: "madeToOrder", enabled: true });
+  for (const fields of [
+    { cart: { 8: 2 } },
+    { cart: { 12: 1 } },
+    { cart: { 8: 1, bank: 1 } },
+    { plan: "standard" },
+    { subtotal: 1 },
+    { agree: false },
+    { nonce: undefined },
+    { shortQuote: true },
+    { street: "PO Box 8" },
+    { state: "AK", zip: "99501" },
+    { country: "CA" },
+    { state: "GA", zip: "33440" },
+    { state: "FL" },
+    { batch: order.batch },
+    { terms: "old" },
+  ]) {
+    await assert.rejects(
+      a.request({ ...directOrder, ...fields }),
+      undefined,
+      JSON.stringify(fields),
+    );
+  }
+  await setup({ action: "pause" });
+  await assert.rejects(a.request(directOrder), /paused/);
+  assert.equal(calls.create, 0);
+  assert.equal((await a.list()).orders.length, 0);
+});
+
+test("Stripe receives only the server total, reviewed tax and delivery address with no automatic tax fee", async () => {
+  const calls = [];
+  const g = gateway({ STRIPE_KEY: "sk_test_example" }, async (_, req) => {
+    calls.push(req.body);
+    return Response.json({ id: "cs_test_order" });
+  });
+  for (const tax of [0, 5943]) {
+    await g.create({
+      ...directOrder,
+      origin: home,
+      id: "NR-TEST",
+      expires: 42000,
+      shipping: 0,
+      freeGround: true,
+      tax,
+      total: 84900 + tax,
+      lines: [{ name: "NevaRed 8", price: 84900, qty: 1 }],
+    });
+    const fields = calls.at(-1);
+    assert.equal(
+      fields.get("payment_intent_data[shipping][address][postal_code]"),
+      "30303",
+    );
+    assert.equal(fields.get("line_items[0][price_data][unit_amount]"), "84900");
+    assert.equal(
+      fields.get("line_items[1][price_data][unit_amount]"),
+      tax ? String(tax) : null,
+    );
+    assert.equal(fields.has("line_items[2][quantity]"), false);
+    assert.equal(fields.has("automatic_tax[enabled]"), false);
+  }
 });

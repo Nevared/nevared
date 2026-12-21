@@ -10,6 +10,9 @@ const files = fs
 const expected = [
   ...stations.map((p) => "downloads/nevared-" + p.slots + ".pdf"),
   "downloads/venue-guide.pdf",
+  ...["venue", "service", "equipment"].map(
+    (key) => "downloads/" + key + "-schedule.pdf",
+  ),
   ...stations.map(
     ({ slots }) => "stations/" + slots + "/nevared-" + slots + ".txt",
   ),
@@ -147,7 +150,26 @@ for (const doc of Object.values(pages)) {
   assert(!metaTitles.has(title) && !metaDescriptions.has(desc), title);
   metaTitles.add(title);
   metaDescriptions.add(desc);
-  assert(JSON.parse(doc.match(/ld\+json">(.*?)<\/script>/)[1]).url);
+  const [primary, secondary] = Array.from(
+    doc.matchAll(/ld\+json">(.*?)<\/script>/g),
+    (m) => JSON.parse(m[1]),
+  );
+  assert.equal(primary.url, doc.match(/rel="canonical" href="([^"]+)"/)[1]);
+  if (primary.url === "https://nevared.com/")
+    assert.equal(secondary["@type"], "WebSite");
+  else assert.equal(secondary.itemListElement.at(-1).item, primary.url);
+  assert(
+    doc.includes('property="og:site_name"') &&
+      doc.includes('name="twitter:card"'),
+  );
+  assert(
+    files.includes(
+      new URL(
+        doc.match(/property="og:image" content="([^"]+)"/)[1],
+      ).pathname.slice(1),
+    ),
+    title,
+  );
   assert(
     !/use fictional details|beta concept|interactive concept|on staging|planned future pric/i.test(
       doc,

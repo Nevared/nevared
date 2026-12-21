@@ -1,6 +1,41 @@
 # Consolidated NevaRed development checklist
 
-Updated December 19, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
+Updated December 20, 2026. This is the single working backlog. Prior handoffs remain as historical evidence. [Phase 1 walkthrough and tests](PHASE-1.md) · [Architecture](ARCHITECTURE.md) · [Activation and recovery](V3-LAUNCH.md)
+
+## December 20 • Buy Now and operations
+
+- [x] Release e9a0b25 includes e69b73d in the isolated v3-buy-now worktree, merged into main. The editable v3 workspace includes older checkout files and separate uncommitted work. Merge the current main changes into that development work before any subsequent promotion.
+- [x] Correct purchase labels, write confirmed equipment and warranty terms, generate six model sheets and prepare public search indexing. Add the manager Activity report, idle sign-out, private owner alerts, four extra Stripe events and an isolated recovery drill.
+- [x] Calculate direct Florida order tax immediately from published rates. Check state bulletins and the master address list each update. Refresh for 2028 before Jan 1, 2028. Support handles exemptions and unusual destinations.
+- [x] Verified Search Console ownership for the HTTPS site. Google processed the sitemap successfully and discovered all 36 public pages. Keep the homepage verification tag.
+- [ ] Monitor indexing, field performance, and physical phones after real traffic.
+- [ ] Check the first genuine sale, signed notification, receipt, owner alert, dispatch and payout. Verify each physical kit, battery transport approval, ship-by capacity and rental lifecycle. Obtain counsel review. Exercise production recovery on an isolated copy without active integrations.
+
+## December 20 • Direct checkout
+
+- [x] Add Buy Now and cart checkout with free standard ground shipping for eligible NevaRed 8 bundles. Preserve freight review for other configurations.
+- [x] Earlier release, superseded by automatic tax in e69b73d. Require positive reviewed tax on Florida made-to-order approvals. Use direct Stripe checkout for eligible non-Florida addresses. Stripe Tax is off.
+- [x] Verify simulated direct plan and cart purchases, tax review, zero shipping, consent, replay protection and rejection of stale prices or ineligible carts.
+- [ ] Confirm the first real payment, signed event, email, settlement and payout. Monitor tax obligations before expanding to additional states.
+
+## December 20 • Equipment checkout
+
+- [x] Deploy restricted Stripe credential support and made-to-order NevaRed 8 quotes with dispatch up to two months from payment.
+- [x] Confirm the quote option and hardware estimate on the live site. Verify individual dispatch deadlines locally.
+- [x] Complete Stripe email verification, store the approved restricted key in encrypted production storage and enable Stripe’s live webhook.
+- [ ] Verify a signed live delivery with the first genuine payment. No live charge has been attempted.
+- [x] Deploy the production maintenance Worker with a dedicated secret, matching Pages verifier and five-minute schedule.
+- [x] Check Worker monitoring for 12 successful scheduled runs and zero errors in one hour. Confirm the production mail configuration against [delivery evidence](TRANSACTIONAL-EMAIL.md).
+- [x] Confirm the default USD bank and active account capabilities. Open approved-quote checkout in production. Verify the public and manager modes and the mobile and desktop cart flows.
+- [ ] Review failed-job alerts, recovery, the first actual payout and [follow-up checks](STRIPE-SETUP.md).
+
+## December 20 • Rental demo published to NevaRed.com
+
+- [x] Render one 18-second shot at 60 fps. Follow the same NevaRed 8 power bank from the reader tap through charging and return. Hold the $6 one-hour receipt on the station display. Match the opening poster and keep all three films within their size limits.
+- [x] Passed the full verifier including 48 automated tests, the tracked-file audit and WebKit playback checks. Verified chapter selection, replay, offscreen pause, reduced motion and the pricing link. Full-length playback ran without stalls in local Chrome and WebKit. Private results are in `.local/ready/film-*.log`.
+- [x] Published the approved film at `4c739218fd18ce1a1bf2e447c27fd7c9366a80ba` from v3 film change `de8aab4`. The public film played in Chrome and WebKit, with no stalls. Payments were closed at that release. See [release notes](PROGRESS.md).
+- [x] Locally checked Stripe Checkout fields and full refund amounts for both plans in every published bundle. The test uses a simulated processor. The hosted payment rehearsal remains open.
+- [ ] Check playback on a physical phone.
 
 ## December 19 • Published to NevaRed.com
 
@@ -52,7 +87,7 @@ Updated December 19, 2026. This is the single working backlog. Prior handoffs re
 - [ ] Inspect the sample and confirm kit contents, US reader and carrier compatibility, warranty, branding and resale rights, firmware, safety evidence, transport documentation, storage and return procedure. Preserve the private evidence packet.
 - [ ] Confirm supplier capacity, import lanes, US receiving and inspection time, domestic rates and any free ground eligibility. Approve order cutoff and a defensible dispatch window. February is a target only.
 - [ ] Confirm legal seller and address, applicable taxes and freight treatment, review of earnings claims, business opportunity disclosures, policies, refunds and the actual contracted operator service.
-- [ ] Obtain separate owner authorization before a specific controlled payment, public paid preorders, promotion, indexing, paid services or DNS changes. Keep the public release quote-only now.
+- [ ] The owner authorized card payments on eligible approved equipment quotes. Obtain separate authorization for a controlled purchase, promotion, indexing, paid services or DNS changes.
 
 ## Phase 2 • Branded product experience • Live for quotes
 

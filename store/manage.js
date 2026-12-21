@@ -41,7 +41,11 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   function batches(c) {
     const id = $("#month")?.value || Object.keys(c.batches)[0],
       b = c.batches[id] || { capacity: {}, used: {} };
-    return `<div class="split"><div><h2>Batches</h2><label>Choose month or add another<input type="month" id="month" value="${esc(id)}"></label>
+    const rolling = c.batches["made-to-order"];
+    return `<section class="row"><h2>Made-to-order NevaRed 8</h2>
+    <p>${rolling?.enabled ? "Enabled" : "Off"} · ${rolling?.used?.[8] || 0} units allocated. Review each kit, destination, freight and tax before approving a quote. Ship within two months of payment. Changing this setting invalidates unpaid made-to-order quotes.</p>
+    ${submit("madeToOrder", rolling?.enabled ? "Pause made-to-order quotes" : "Enable made-to-order quotes", "")}
+    </section><div class="split"><div><h2>Batches</h2><label>Choose month or add another<input type="month" id="month" value="${esc(id)}"></label>
  ${submit(
    "batch",
    "Save batch",
@@ -73,22 +77,26 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   function record(o) {
     const order = o.kind === "order";
     return `<article class="panel record" data-id="${o.id}"><small>${o.id} · ${esc(o.kind)} · ${esc(o.status)} · ${new Date(o.created).toLocaleString()}</small><h2>${esc(o.name)}</h2><p>${esc(o.email)}<br>${esc([o.street, o.city, o.state, o.zip, o.country].filter(Boolean).join(", "))}</p>
- <p>${esc(o.message)}</p>${order && !o.street ? "Awaiting delivery address" : ""}${order ? `<b>${o.batch} · ${o.lines.map((l) => l.qty + " × " + esc(l.name) + (l.price ? " · " + dollars((l.qty * l.price) / 100) : " · By quote")).join(", ")}</b>` : ""}
- ${o.total != null ? `<p>${dollars(o.total / 100)} total · Dispatch ${o.start} to ${o.end}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
+ <p>${esc(o.message)}</p>${order && !o.street ? "Awaiting delivery address" : ""}${order ? `<b>${o.batch === "made-to-order" ? "Made to order" : esc(o.batch)} · ${o.lines.map((l) => l.qty + " × " + esc(l.name) + (l.price ? " · " + dollars((l.qty * l.price) / 100) : " · By quote")).join(", ")}</b>` : ""}
+ ${o.total != null ? `<p>${dollars(o.total / 100)} total · ${o.batch === "made-to-order" ? (o.end ? "Ship by " + esc(o.end) : "Ship within 2 months of payment") : "Dispatch " + esc(o.start) + " to " + esc(o.end)}<br>${esc(o.intent)} ${esc(o.refund)} ${esc(o.tracking)}</p>` : ""}
  ${o.quoteTerms ? `<p><b>Approved kit</b> · ${esc(o.quoteTerms)}<br>Shipping ${dollars(o.shipping / 100)} · Tax ${dollars(o.tax / 100)}</p>` : ""}
+ ${o.taxReview && o.status === "received" ? "<strong>Florida · Verify the delivery address and enter sales tax in cents. Shipping is free.</strong>" : ""}
+ ${o.direct ? "<strong>Direct checkout · No quote approval needed</strong>" : ""}
  ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
  ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
  ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
  ${
-   order && o.street && ["received", "quoted"].includes(o.status)
+   order && !o.direct && o.street && ["received", "quoted"].includes(o.status)
      ? `<details><summary>Approve shipping and quote</summary>${submit(
          "quote",
          "Approve quote",
-         cents(
-           "shipping",
-           "Reviewed shipping in cents",
-           o.shipping ?? o.suggested,
-         ) +
+         (o.freeGround
+           ? '<input type="hidden" name="shipping" value="0"><b>Standard shipping · Free</b>'
+           : cents(
+               "shipping",
+               "Reviewed shipping in cents",
+               o.shipping ?? o.suggested,
+             )) +
            cents("tax", "Verified tax in cents", o.tax) +
            o.lines
              .filter(
@@ -118,11 +126,50 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
  <details><summary>Order history</summary>${o.history.map(([t, h]) => `<p>${new Date(t).toLocaleString()} · ${esc(h)}</p>`).join("")}</details>
  <div class="actions">${["paid", "delay", "pending", "received", "quoted"].includes(o.status) ? action("cancel", ["paid", "delay"].includes(o.status) ? "Cancel and refund" : "Cancel request") : ""}${["pending", "refunding", "creating"].includes(o.status) ? action("sync", "Reconcile") : ""}</div></article>`;
   }
+  async function showInsights(body) {
+    body.textContent = "Loading activity…";
+    try {
+      const { counts, orders, queue, last, accepted, since } = await api(
+        "manage",
+        { action: "insights" },
+        token,
+      );
+      if (!body.isConnected || view !== "Activity") return;
+      const line = (label, value) =>
+        `<div class="line row"><span>${label}</span><b>${esc(value)}</b></div>`;
+      const scheduled = !last
+        ? "No scheduled run recorded"
+        : (Date.now() - last.checked > 900000 ? "Overdue · " : "Last run · ") +
+          new Date(last.checked).toLocaleString();
+      const events = {
+        page_view: "Public page views",
+        product_view: "Product views",
+        model_open: "3D views",
+        demo_start: "Demo starts",
+        demo_complete: "Demo completions",
+        calculator_used: "Calculator uses",
+        add_to_cart: "Added to cart",
+        checkout_start: "Quote forms opened",
+      };
+      body.innerHTML = `<div class="sectionHead"><div><div class="kicker">30 days · Since ${new Date(since).toISOString().slice(0, 10)} UTC</div><h2>Store activity</h2></div></div>
+        <div class="split"><section class="panel"><h3>Storefront actions</h3><p class="note">Counts include repeat actions. Privacy settings and blocked requests can reduce these totals.</p>${Object.entries(
+          events,
+        )
+          .map(([k, v]) => line(v, counts[k] || 0))
+          .join("")}</section>
+        <section class="panel"><h3>Requests and orders</h3><p class="note">Requests created during this period, counted once per record. Paid orders exclude refunds.</p>${line("All inquiries", orders.requests) + line("Equipment quote requests", orders.quotes) + line("Currently paid or shipped", orders.paid)}
+        <h3>Delivery and maintenance</h3><p>${esc(scheduled)}</p>${line("Last scheduled run errors", last?.errors ?? "—") + line("Mail accepted in 30 days", accepted) + line("Waiting now", queue.waiting) + line("Overdue by 15 minutes", queue.overdue) + line("Retries exhausted", queue.blocked)}
+        <p class="note">Provider acceptance does not confirm inbox delivery. Check failed jobs, delayed messages and bounce reports before retrying.</p></section></div>`;
+    } catch {
+      body.textContent = "Activity unavailable. Refresh to try again.";
+    }
+  }
   function draw() {
     const c = data.settings;
-    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Batches", "Customers"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
+    dash.innerHTML = `<div class="panel"><div class="line"><b>${data.staging ? "Staging" : "Production"} · Payments ${c.mode}</b>${action("pause", "Pause payments")}</div><p>Queued messages ${data.outbox.waiting} · Exhausted retries ${data.outbox.exhausted || 0}</p>${deliveries()}<div class="actions">${action("list", "Refresh") + action("sweep", "Reconcile & retry")}<button id="export" class="plain">Export loaded orders</button><button class="plain" id="out">Sign out</button></div><details><summary>Payment mode</summary>${submit("mode", "Apply mode", '<label>Server authorization required<select name="mode"><option>closed</option><option>test</option><option>controlled</option><option>open</option></select></label>')}</details></div><div class="tabs adminRow">${["Requests", "Batches", "Customers", "Activity"].map((t) => `<button data-tab="${t}" aria-pressed="${view === t}">${t}</button>`).join("")}</div><div id="adminBody"></div>`;
     const body = $("#adminBody");
-    if (view === "Batches") body.innerHTML = batches(c);
+    if (view === "Activity") void showInsights(body);
+    else if (view === "Batches") body.innerHTML = batches(c);
     else if (view === "Customers") {
       const group = Object.groupBy(orders, (o) => o.email);
       body.innerHTML = Object.entries(group)
@@ -148,7 +195,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
       $("#search").oninput = filter;
       filter();
     }
-    if (data.cursor && view !== "Batches")
+    if (data.cursor && !["Batches", "Activity"].includes(view))
       body.insertAdjacentHTML(
         "beforeend",
         action("more", "Load older records"),
@@ -247,6 +294,15 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
           : ["reviewed", "enabled"].includes(k)
             ? true
             : v;
+    }
+    if (action === "madeToOrder") {
+      if (
+        !confirm(
+          "Change made-to-order availability? Unpaid made-to-order quotes will require review.",
+        )
+      )
+        return;
+      body.enabled = !data.settings.batches["made-to-order"]?.enabled;
     }
     if (action === "batch") body.month = $("#month").value;
     if (

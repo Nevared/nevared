@@ -13,6 +13,7 @@ node_modules/
 *.pdf
 !store/downloads/nevared-*.pdf
 !store/downloads/venue-guide.pdf
+!store/downloads/*-schedule.pdf
 *.zip
 *.tar*
 *.log
