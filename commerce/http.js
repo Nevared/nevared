@@ -242,7 +242,8 @@ export async function handle(
       (await api.limit(
         req.headers.get("cf-connecting-ip") || "local",
         route,
-      )) === false
+      )) === false &&
+      route === "activity"
     )
       return json({ counted: false });
     const data = JSON.parse(raw);
@@ -255,13 +256,23 @@ export async function handle(
     }
     if (route === "manage" && data.action === "insights")
       return json(await api.insights.report());
+    const turnstileHostnames = new Set(
+      (env.TURNSTILE_HOSTNAMES || (production ? "nevared.com" : ""))
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean),
+    );
+    const turnstileActive =
+      Boolean(env.TURNSTILE_SECRET) &&
+      !local &&
+      (production || turnstileHostnames.has(url.hostname));
     let result = {};
     if (route === "catalog") {
       const c = await api.settings();
       result = {
         mode: c.mode,
         staging: !production,
-        ...(env.TURNSTILE_SECRET && env.TURNSTILE_SITEKEY && !local
+        ...(turnstileActive && env.TURNSTILE_SITEKEY
           ? { turnstileSiteKey: env.TURNSTILE_SITEKEY }
           : {}),
         batches: Object.entries(c.batches)
@@ -281,20 +292,14 @@ export async function handle(
           })),
       };
     } else if (route === "request") {
-      if (env.TURNSTILE_SECRET && !local) {
-        const expectedHostnames = new Set(
-          (env.TURNSTILE_HOSTNAMES || (production ? "nevared.com" : ""))
-            .split(",")
-            .map((h) => h.trim())
-            .filter(Boolean),
-        );
+      if (turnstileActive) {
         const token = data.turnstileToken;
         delete data.turnstileToken;
         if (
           typeof token !== "string" ||
           !token ||
           token.length > 2048 ||
-          !expectedHostnames.size
+          !turnstileHostnames.size
         )
           return json({ error: "Please complete the verification check." }, 403);
         let verifyRes;
@@ -323,7 +328,7 @@ export async function handle(
         if (
           verifyRes.success !== true ||
           verifyRes.action !== "request" ||
-          !expectedHostnames.has(verifyRes.hostname)
+          !turnstileHostnames.has(verifyRes.hostname)
         )
           return json(
             { error: "Verification failed. Please retry the check." },

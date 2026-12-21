@@ -56,7 +56,10 @@ export function start({ $, all, dollars }) {
       p = (profiles[id] ??= initial());
     const week = [6, 8, 5, 9, 10, 14, 12].map((n) => n + id);
     if (active === "Overview") {
-      demo.innerHTML = `<div class="split"><div><div class="kicker">Simulated · Past 7 days</div><h2>${dollars(week.reduce((a, b) => a + b, 0) * 4)} gross</h2><div class="chart">${week.map((n, i) => `<b title="${n} rentals"><svg preserveAspectRatio="none" viewBox="0 0 20 100" aria-hidden="true"><rect width="20" height="${100 - n * 5}" fill="#111514"/></svg></b>`).join("")}</div><small>Mon – Sun · ${week.join(", ")} rentals at $4 average</small></div><div>${line("Available", available + " of " + slots)}${line("Example payout", "$120") + line("Refunds", "$3") + line("Alerts", available <= 2 ? "Restock soon" : "None")}<button class="plain" id="edit">Edit pricing →</button></div></div>`;
+      const gross = week.reduce((a, b) => a + b, 0) * 4;
+      const refunds = Math.round(gross * 0.015);
+      const payout = Math.round((gross - refunds) * 0.9);
+      demo.innerHTML = `<div class="split"><div><div class="kicker">Simulated · Past 7 days</div><h2>${dollars(gross)} gross</h2><div class="chart" role="list" aria-label="Daily simulated rentals">${week.map((n, i) => `<div role="listitem" class="chartBar" aria-label="${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}: ${n} rentals"><b title="${n} rentals"><svg preserveAspectRatio="none" viewBox="0 0 20 100" aria-hidden="true"><rect width="20" height="${Math.max(0, 100 - n * 5)}" fill="#111514"/></svg></b><span>${n}</span></div>`).join("")}</div><small>Mon – Sun · ${week.join(", ")} rentals at $4 average</small></div><div>${line("Available", available + " of " + slots)}${line("Est. payout (90%)", dollars(payout)) + line("Simulated refunds", dollars(refunds)) + line("Alerts", available <= 2 ? "Restock soon" : "None")}<button class="plain" id="edit">Edit pricing →</button></div></div>`;
       $("#edit").onclick = () => {
         active = "Pricing";
         draw();

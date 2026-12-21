@@ -20,6 +20,7 @@ Last updated: **2026-12-21** (Audit & hardening branch `feat/audit-hardening-and
 - [x] Encrypted Production `ADMIN_DIGEST` as `secret_text`; added Preview `REVIEW_DIGEST` & `PREVIEW_ADMIN_DIGEST` as `secret_text`; kept `fail_open` equal (unchanged) as required by Cloudflare API.
 - [x] Created free Cloudflare Turnstile managed widget (`0x4AAAAAAG7VrM6Yixc2FiBd`) and stored `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `TURNSTILE_HOSTNAMES` in Pages (activates when branch deploys).
 - [x] Enabled free Cloudflare Zero Trust Access (`nevared.cloudflareaccess.com`) with One-Time PIN IdP protecting `nevared.com/manage` and `nevared.com/api/manage` for both owner emails. Verified `/`, `/pricing/`, `/stations/8/`, `/tracking/`, `/api/catalog`, `/api/webhook`, and `/api/maintenance` are undisrupted.
+- [x] Enabled Cloudflare `early_hints: "on"` and tightened SSL mode `full` → `strict` (verified live `HTTP 200` and `/api/catalog` `200`).
 - [x] Created 3 free Cloudflare email alerting policies (`workers_observability_issue_detected`, `universal_ssl_event_type`, `dos_attack_l7`) to `cristian@nevared.com`.
 
 ## Fixed on Branch `feat/audit-hardening-and-docs` (Not Yet Merged/Deployed)
@@ -33,6 +34,7 @@ Last updated: **2026-12-21** (Audit & hardening branch `feat/audit-hardening-and
 - [x] SEO/HTML hardening (`store/pages.mjs`): escape `desc` attribute, add `twitter:card`/`og:site_name`/`og:image:alt`, fix `About NevaRed | NevaRed` title, add `deliveryTime` to `Product` JSON-LD, clarify return/cancel policy, add `FAQPage` schema.
 - [x] Code hygiene: remove dead SKU `"4"` branch in `commerce/payments.js`, trim/lowercase `content-type`, constant-time digest compare, optional `OWNER_EMAIL` env override + `reply_to` on owner alerts, handle negative clock skew in `validMailId()`.
 - [x] Wired free Cloudflare Turnstile client+server Siteverify (gated on `TURNSTILE_SECRET`, CSP updated for `challenges.cloudflare.com`), batched `/api/activity` beacon (`{ types: [...] }`, 67% fewer D1 writes per page view), `findSession()` pagination (up to 500 sessions), and raised `sweep()` `LIMIT 2` → `LIMIT 5`.
+- [x] Round 2 fixes: plain number inputs for batch `qty-*` capacities in `store/manage.js` (fixing dollar preview regression), `.turnstileBox`/`.disputeHold`/`[data-cents-preview]` CSS, Turnstile `script.onerror` + 12s fallback notice & commit-hash preview hostname gate, Access `302` handling in `tools/remote-check.mjs`, `/for-venues/` `h2` outline fix, `/quote/` image `width`/`height`, dynamic footer copyright year, `1200×630` `store/media/og.png` + `og:image:width`/`height`, `BreadcrumbList` JSON-LD, `public/manifest.webmanifest`, `public/llms.txt`, `sitemap.xml` `<lastmod>` + `<image:>`, production-only `_routes.json` bypass (keeping preview gate, Range video & retired 4-bay paths routed), mobile `.kicker` bump, dynamic `/demo/` math & touch labels, bfcache-friendly `pageshow` cart sync, `viewer.js` slot lookup, `domain-check.mjs` URL update, and historical banners on 6 legacy root `*.md` docs.
 
 ## Open Gates & Owner Decisions Required
 
@@ -44,7 +46,8 @@ Last updated: **2026-12-21** (Audit & hardening branch `feat/audit-hardening-and
 - [ ] **Legacy v1 cleanup (deferred until Node 24 + pnpm installed):** Remove `server.mjs`, `store.mjs`, `views.mjs`, `test.mjs`, update `tests/orders.mjs` & `tools/verify.mjs`, remove unused `stripe`/`nodemailer` from `package.json`, and regenerate `pnpm-lock.yaml` with `pnpm install`. *(Do not edit `package.json` without regenerating `pnpm-lock.yaml` or Pages `--frozen-lockfile` CI breaks.)*
 - [ ] **First live verification:** Controlled genuine order → signed live webhook → Resend email → owner alert → refund/payout check, isolated D1 cloud export/restore drill, physical phone 3D/HD video test, hardware sample inspection (UL/FCC/weights/reader/SIM costs).
 - [ ] **Annual tax cliff:** Refresh `store/tax.js` and `store/fl-zips.js` before **January 1, 2028**.
-- [ ] **Local tooling & deploy gate:** Install Node 24 + `pnpm`, run `node tools/verify.mjs && node tools/audit.mjs` on `feat/audit-hardening-and-docs`, test Turnstile end-to-end on protected preview (`https://main.nevared.pages.dev/`), then approve merge/deploy to `production`.
+- [ ] **Kiosk raw photo supplier branding (NEW Round 2.5):** All 6 raw kiosk images (`store/media/32-{0,1,card}.webp`, `48-{0,1,card}.webp`) contain `"BAJIE CHARGING"` (plus `"Baoan Airport Cabinet No. 1"` / `"0.75€/30 mins"` on 48) beneath the HTML SVG screen overlays. PDF handouts for 32/48 intentionally stayed text-only to avoid baking supplier branding into PDFs. Replace those 6 WebPs with composited/clean NevaRed-branded renders once approved.
+- [ ] **Local tooling & deploy gate:** Local Node `v24.24.0` is available via Codex's runtime path (`docs/OPERATIONS.md`). Verify `feat/audit-hardening-and-docs` preview + Turnstile on `main.nevared.pages.dev` or `v3.nevared.pages.dev`, then approve merge/deploy to `production`.
 
 ## Future Phases (Not Live)
 

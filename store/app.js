@@ -93,7 +93,8 @@ function notice(text, cart = false) {
 const valid = (id, q) =>
   Object.hasOwn(names, id) && Number.isInteger(q) && q >= 1 && q <= 999;
 let cart = {},
-  selectedPlan = "starter";
+  selectedPlan = "starter",
+  refreshCart = null;
 const validPlan = (p) => Object.hasOwn(prices.plans, p);
 try {
   const storedPlan = localStorage.getItem("nevared.plan");
@@ -135,11 +136,22 @@ function add(id, q, go = false, plan = "starter") {
 }
 save();
 window.addEventListener("pageshow", (e) => {
-  if (e.persisted) location.reload();
+  if (!e.persisted) return;
+  try {
+    const storedPlan = localStorage.getItem("nevared.plan");
+    if (validPlan(storedPlan)) selectedPlan = storedPlan;
+    cart = Object.fromEntries(
+      Object.entries(
+        JSON.parse(localStorage.getItem("nevared.cart") || "{}"),
+      ).filter(([k, v]) => valid(k, v)),
+    );
+  } catch {}
+  $("#basket").textContent = Object.values(cart).reduce((a, b) => a + b, 0);
+  refreshCart?.();
 });
 for (const form of all(".add")) {
   const id = form.dataset.id;
-  if ($(".product") && Number(id)) {
+  if ($(".product") && Number(id) && id !== "8") {
     const quote = document.querySelector('a[href="/quote/?model=' + id + '"]');
     form.addEventListener("input", () => {
       if (!quote) return;
@@ -149,16 +161,6 @@ for (const form of all(".add")) {
       if (form.elements.plan)
         url.searchParams.set("plan", form.elements.plan.value);
       quote.href = url.href;
-      if (id === "8") {
-        const selected = equipment(
-          prices,
-          8,
-          form.elements.qty.valueAsNumber,
-          form.elements.plan.value,
-        );
-        quote.hidden = !selected;
-        quote.textContent = selected?.total ? "Buy Now" : "Request a quote";
-      }
     });
   }
   if (id === "8" && $("#selectedCost")) {
@@ -167,9 +169,11 @@ for (const form of all(".add")) {
       const item = equipment(prices, 8, qty, form.elements.plan.value);
       const buy = $("#productBuy");
       if (buy) {
+        const safeQty = Number.isInteger(qty) && qty > 0 ? qty : 1;
         buy.hidden = !item;
         buy.textContent = item?.total ? "Buy Now" : "Request a quote";
-        buy.href = "/quote/?plan=" + form.elements.plan.value + "&qty=" + qty;
+        buy.href =
+          "/quote/?model=8&plan=" + form.elements.plan.value + "&qty=" + safeQty;
       }
       $("#selectedCost").textContent = !item
         ? "Check quantity"
@@ -299,6 +303,7 @@ if ($("#cart")) {
       };
   }
   draw();
+  refreshCart = draw;
 }
 if ($("#plan")) {
   const f = $("#plan"),

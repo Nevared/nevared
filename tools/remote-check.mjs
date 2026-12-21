@@ -25,33 +25,9 @@ if (
   assert.equal(r.status, 303);
   headers.cookie = r.headers.get("set-cookie").split(";")[0];
 }
-// On the custom domain Cloudflare rewrites mailto markup at the edge.
-// Validate both decoded strings against the build and allow exactly its mail script.
-function authoredBytes(file, body) {
-  if (host.hostname !== "nevared.com" || !file.endsWith(".html")) return body;
-  const decode = (hex) => {
-    const data = Buffer.from(hex, "hex");
-    assert.equal(data.length * 2, hex.length);
-    return Buffer.from(data.subarray(1).map((n) => n ^ data[0])).toString();
-  };
-  let links = 0;
-  let html = body
-    .toString()
-    .replace(
-      /<a href="\/cdn-cgi\/l\/email-protection#([0-9a-f]+)"><span class="__cf_email__" data-cfemail="([0-9a-f]+)">\[email&#160;protected\]<\/span><\/a>/g,
-      (_, href, label) => {
-        links++;
-        assert.equal(decode(href), decode(label));
-        return `<a href="mailto:${decode(href)}">${decode(label)}</a>`;
-      },
-    );
-  if (links) {
-    const script =
-      /<script data-cfasync="false" src="\/cdn-cgi\/scripts\/[a-f0-9]+\/cloudflare-static\/email-decode\.min\.js"><\/script>/;
-    assert.match(html, script);
-    html = html.replace(script, "");
-  }
-  return Buffer.from(html);
+// Email obfuscation is disabled on Cloudflare, so verify unmodified bytes directly.
+function authoredBytes(_file, body) {
+  return body;
 }
 
 const files = readdirSync("dist", { recursive: true }).filter(
@@ -60,11 +36,29 @@ const files = readdirSync("dist", { recursive: true }).filter(
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 for (const file of files) {
   const route = "/" + file.replace(/index\.html$/, "");
+  const isAccessGated =
+    host.hostname === "nevared.com" && /^manage(?:\/|$)/.test(file);
   const r = await fetch(new URL(route, host), {
     signal: AbortSignal.timeout(18000),
     headers,
-    redirect: file === "404.html" ? "follow" : "error",
+    redirect: isAccessGated
+      ? "manual"
+      : file === "404.html"
+        ? "follow"
+        : "error",
   });
+  if (isAccessGated) {
+    assert.equal(r.status, 302, route + " expected Access redirect");
+    const loc = new URL(r.headers.get("location") || "");
+    assert.equal(
+      loc.origin,
+      "https://nevared.cloudflareaccess.com",
+      route + " unexpected redirect target",
+    );
+    await r.body?.cancel();
+    console.log(file, "Access 302 OK");
+    continue;
+  }
   const body = Buffer.from(await r.arrayBuffer());
   assert.equal(new URL(r.url).origin, host.origin);
   assert(

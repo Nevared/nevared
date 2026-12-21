@@ -67,13 +67,14 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
      input("end", "Dispatch end", b.end, "date") +
      ["8", ...(names[4] || b.used[4] ? ["4"] : []), ...skus]
        .map((k) =>
-         cents(
+         input(
            "qty-" + k,
            (names[k] || "Legacy station " + k) +
              " capacity · " +
              (b.used[k] || 0) +
              " allocated",
            b.capacity[k] || 0,
+           "number",
          ),
        )
        .join("") +
@@ -97,7 +98,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
  ${o.direct ? "<strong>Direct checkout · No quote approval needed</strong>" : ""}
  ${o.session ? `<small>Checkout ${esc(o.session)}</small>` : ""}
  ${o.status === "refund_review" ? "<p>Hold fulfillment. Check the refund in Stripe before taking any further action.</p>" : ""}
- ${o.status === "disputed" ? "<p><strong>Hold fulfillment.</strong> Active Stripe dispute — review evidence and deadlines in Stripe Dashboard.</p>" : ""}
+ ${o.status === "disputed" ? '<p class="disputeHold"><strong>Hold fulfillment.</strong> Active Stripe dispute — review evidence and deadlines in Stripe Dashboard.</p>' : ""}
  ${o.reply ? `<p>${esc(o.reply)}</p>` : ""}
  ${
    order && !o.direct && o.street && ["received", "quoted"].includes(o.status)

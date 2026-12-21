@@ -1320,7 +1320,7 @@ html:has(dialog[open]) {
   }
   .kicker {
     letter-spacing: 0.11em;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
   .hero .btn {
     font-size: 0.91rem;
@@ -1375,7 +1375,7 @@ html:has(dialog[open]) {
     font-size: 0.83rem;
   }
   .kicker {
-    font-size: 0.62rem;
+    font-size: 0.72rem;
   }
   .btn {
     font-size: 0.89rem;
@@ -2439,3 +2439,10 @@ output {
   .buyLayout.isBuying > :first-child:has(.checkoutPhoto) {position:sticky;top:98px}
 }
 .srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.turnstileBox { margin: 6px 0 4px; min-height: 65px; }
+.turnstileFallback { margin: 0; padding: 10px 12px; border: 1px solid #8a6429; border-radius: 8px; background: #1f1910; color: #f6dcb2; font-size: 0.88rem; line-height: 1.45; }
+.disputeHold { padding: 10px 12px; border-left: 3px solid #f0a83a; background: rgba(240, 168, 58, 0.1); color: #f6dcb2; border-radius: 0 8px 8px 0; }
+[data-cents-preview] { display: block; margin-top: 4px; font-size: 0.82rem; color: var(--soft); }
+.chartBar { display: flex; flex-direction: column; align-items: stretch; flex: 1; height: 100%; }
+.chartBar b { flex: 1; }
+.chartBar span { text-align: center; font-size: 0.72rem; color: var(--soft); margin-top: 4px; font-variant-numeric: tabular-nums; }

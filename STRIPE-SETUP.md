@@ -1,3 +1,5 @@
+> **Historical snapshot (Dec 16, 2026) — superseded by [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) and [docs/STATUS.md](docs/STATUS.md).** Live checkout mode and current settings differ from this file.
+
 # NevaRed equipment payments
 
 December 16, 2026 (US Eastern) · [Stripe test payments](https://dashboard.stripe.com/test/payments) · [Preview manager](https://v3.nevared.pages.dev/manage/) · [Launch runbook](V3-LAUNCH.md)

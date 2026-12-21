@@ -1,3 +1,5 @@
+> **Historical snapshot (Dec 15, 2026) — superseded by [docs/OPERATIONS.md](docs/OPERATIONS.md) and [docs/STATUS.md](docs/STATUS.md).** Production now uses Cloudflare Zero Trust Access on `/manage/`, encrypted secrets, and active checkout/email flows.
+
 # NevaRed V3 • Owner’s launch guide
 
 **Public manual quotes only since December 15, 2026.** [Cloudflare preview](https://v3.nevared.pages.dev/) · [Private source](https://github.com/Nevared/nevared/tree/v3) · [Existing public site](https://nevared.com/)

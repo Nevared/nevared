@@ -80,6 +80,7 @@ const faq = (items) =>
     .join("");
 const head = (label, title, copy = "") =>
   `<div class="intro"><div class="kicker">${label}</div><h1>${title}</h1>${copy ? `<p>${copy}</p>` : ""}</div>`;
+const year = new Date().getUTCFullYear();
 const footer = `<footer><div class="wrap"><div class="links"><div>${logo}<p>Power bank rental stations<br>for US venues and operators.</p>${direct}</div>${Object.entries(
   links,
 )
@@ -91,7 +92,7 @@ const footer = `<footer><div class="wrap"><div class="links"><div>${logo}<p>Powe
   )
   .join(
     "",
-  )}</div><div class="line low"><small>© 2026 NevaRed</small><a href="#top">Back to top ↑</a></div></div></footer>`;
+  )}</div><div class="line low"><small>© ${year} NevaRed</small><a href="#top">Back to top ↑</a></div></div></footer>`;
 const header = `<a class="skip" href="#main">Skip to content</a><header id="top"><div class="wrap bar">${logo}<nav id="navigation"><a href="/stations/">Stations</a><a href="/pricing/">Pricing</a><a href="/accessories/">Accessories</a><a href="/software/">Software</a><a href="/calculator/">Calculator</a><a href="/support/">Support</a></nav><div class="tools"><a href="/cart/" class="cartlink">${bag} Cart <span id="basket">0</span></a><button aria-label="Open navigation" aria-controls="navigation" aria-expanded="false" id="menu">${icon("M2 6h20M2 12h20M2 18h20")}</button></div></div></header>`;
 export const pages = {};
 export const discoverable = (path) =>
@@ -126,13 +127,18 @@ function page(path, title, desc, body, product, extraSchema) {
   };
   desc = descriptions[path] || desc;
   const url = "https://nevared.com/" + (path ? path + "/" : "");
-  const photo =
-    "https://nevared.com/" +
-    (product?.slots >= 32
+  const isProduct = Boolean(product);
+  const photoPath = product
+    ? product.slots >= 32
       ? "media/" + product.slots + "-0.webp"
-      : "studio/" +
-        (product ? (product.slots || "bank") + "-main" : "8-hero") +
-        "-1280.webp");
+      : "studio/" + (product.slots || "bank") + "-main-1280.webp"
+    : "media/og.png";
+  const photo = "https://nevared.com/" + photoPath;
+  const [photoW, photoH] = !isProduct
+    ? [1200, 630]
+    : product.slots >= 32
+      ? [1440, 1440]
+      : [1280, 1280];
   const offers =
     product?.slots === 8
       ? Object.entries(config.plans).flatMap(([id, plan]) =>
@@ -225,15 +231,78 @@ function page(path, title, desc, body, product, extraSchema) {
           email: contact.email,
           telephone: contact.phone,
         };
+  const crumbs =
+    path && discoverable(path)
+      ? {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: "Home",
+              item: "https://nevared.com/",
+            },
+            ...(path.startsWith("stations/")
+              ? [
+                  {
+                    "@type": "ListItem",
+                    position: 2,
+                    name: "Stations",
+                    item: "https://nevared.com/stations/",
+                  },
+                  {
+                    "@type": "ListItem",
+                    position: 3,
+                    name: title,
+                    item: url,
+                  },
+                ]
+              : path === "accessories/power-bank"
+                ? [
+                    {
+                      "@type": "ListItem",
+                      position: 2,
+                      name: "Accessories",
+                      item: "https://nevared.com/accessories/",
+                    },
+                    {
+                      "@type": "ListItem",
+                      position: 3,
+                      name: title,
+                      item: url,
+                    },
+                  ]
+                : [
+                    {
+                      "@type": "ListItem",
+                      position: 2,
+                      name: title,
+                      item: url,
+                    },
+                  ]),
+          ],
+        }
+      : null;
+  const extraSchemas = [
+    ...(Array.isArray(extraSchema)
+      ? extraSchema
+      : extraSchema
+        ? [extraSchema]
+        : []),
+    ...(crumbs ? [crumbs] : []),
+  ];
   const meta =
     `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...schema })}</script>` +
-    (extraSchema
-      ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...extraSchema })}</script>`
-      : "");
+    extraSchemas
+      .map(
+        (s) =>
+          `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...s })}</script>`,
+      )
+      .join("");
   const safeTitle = escAttr(title);
   const safeDesc = escAttr(desc);
   pages[path] =
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">${!path ? '<meta name="google-site-verification" content="nmrzJZGOeDDnmR8vRZ-0CSHOzw6IY6UY2AvqL1cLCsQ">' : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${safeTitle} | NevaRed</title><meta name="description" content="${safeDesc}"><meta name="robots" content="${discoverable(path) ? "index,follow,max-image-preview:large" : "noindex,nofollow"}"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:site_name" content="NevaRed"><meta property="og:title" content="${safeTitle} | NevaRed"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="${photo}"><meta property="og:image:alt" content="${safeTitle}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${safeTitle} | NevaRed"><meta name="twitter:description" content="${safeDesc}"><meta name="twitter:image" content="${photo}">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">${!path ? '<meta name="google-site-verification" content="nmrzJZGOeDDnmR8vRZ-0CSHOzw6IY6UY2AvqL1cLCsQ">' : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${safeTitle} | NevaRed</title><meta name="description" content="${safeDesc}"><meta name="robots" content="${discoverable(path) ? "index,follow,max-image-preview:large" : "noindex,nofollow"}"><link rel="canonical" href="${url}"><meta name="theme-color" content="#090b0c"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">${!path ? heroPreload : ""}<link rel="preload" href="/type.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><meta property="og:site_name" content="NevaRed"><meta property="og:title" content="${safeTitle} | NevaRed"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="${photo}"><meta property="og:image:width" content="${photoW}"><meta property="og:image:height" content="${photoH}"><meta property="og:image:alt" content="${safeTitle}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${safeTitle} | NevaRed"><meta name="twitter:description" content="${safeDesc}"><meta name="twitter:image" content="${photo}">${meta}<script type="module" src="/app.js"></script></head><body>${header}<main id="main">${body}</main>${footer}<div role="status" id="toast"></div></body></html>`;
 }
 const stationLink = (s) => "/stations/" + s + "/";
 const cards = (list, cols = 3) =>
@@ -678,7 +747,7 @@ page(
       "Give guests a way to charge.",
       "Guests can keep their phones with them while they dine, work out or enjoy an event. Review the space and service requirements before arranging a placement.",
     ) +
-      `<div class="split"><div class="flow"><h3>What the site needs</h3><p>Choose a visible, accessible area with power, reliable compatible Wi-Fi or cellular service, and room for pickup and return. The NevaRed 8 reference footprint is 238 × 220 mm. Verify clearance and power with the exact kit.</p><h3>Choose an arrangement</h3><p>Buy and operate your own equipment or discuss hosting with an independent operator. Agree on fixed rent, revenue sharing or another arrangement in writing. No placement or income is guaranteed.</p><a href="/venues/">Review the separate venue agreement →</a>${btn("/downloads/venue-guide.pdf", "Venue brochure (PDF)", true)}</div>
+      `<div class="split"><div class="flow"><h2>What the site needs</h2><p>Choose a visible, accessible area with power, reliable compatible Wi-Fi or cellular service, and room for pickup and return. The NevaRed 8 reference footprint is 238 × 220 mm. Verify clearance and power with the exact kit.</p><h2>Choose an arrangement</h2><p>Buy and operate your own equipment or discuss hosting with an independent operator. Agree on fixed rent, revenue sharing or another arrangement in writing. No placement or income is guaranteed.</p><a href="/venues/">Review the separate venue agreement →</a>${btn("/downloads/venue-guide.pdf", "Venue brochure (PDF)", true)}</div>
 ${form("message", guest + `<label>Venue type<select name="venueType">${["Restaurant", "Bar", "Hotel", "Gym", "Entertainment venue", "Other venue"].map((t) => `<option>${t}</option>`).join("")}</select></label><label>Venue name and city<input required name="place" maxlength="120"></label><label>Tell us about the space<textarea name="message" maxlength="1200" required></textarea></label><small>See our <a href="/privacy/">privacy notice</a>.</small>`, "Discuss hosting")}</div>`,
   ),
 );
@@ -695,7 +764,7 @@ page(
   "quote",
   "Order your station",
   "Buy a NevaRed 8 with free standard shipping in the contiguous US or request a custom equipment quote.",
-  block(`<div class="split buyLayout"><div>${head("NevaRed", "Your order", "Checking your selection…")}<img class="checkoutPhoto" src="/studio/8-hero-480.webp" alt="NevaRed 8 charging station"><div class="flow"><h2 id="quoteEstimate" aria-live="polite"></h2><p id="quoteFee">${fee}</p><small>${shippingNotice}</small></div></div>
+  block(`<div class="split buyLayout"><div>${head("NevaRed", "Your order", "Checking your selection…")}<img class="checkoutPhoto" src="/studio/8-hero-480.webp" width="480" height="480" alt="NevaRed 8 charging station"><div class="flow"><h2 id="quoteEstimate" aria-live="polite"></h2><p id="quoteFee">${fee}</p><small>${shippingNotice}</small></div></div>
 ${form("order", `<div class="orderPick"><label>Station model<select name="model">${choices()}</select></label>` + planSelect() + field("qty", "Quantity", 1, 1, 999) + "</div>" + guest + zip + notes + `<div hidden>${batchField}</div>` + terms, "Continue")}</div>`),
 );
 const cart = `<div id="cart"></div><div id="cartActions" class="actions">${btn("/checkout/", "Checkout")}${btn("/stations/", "Keep shopping", true)}<button class="plain" id="share">Copy cart link</button></div>`;

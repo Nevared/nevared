@@ -471,7 +471,7 @@ async function createScene(gl, id, hero, signal, data) {
         gl.uniform1f(u.metal, m.metal);
         gl.uniform1f(
           u.led,
-          m.indicator && part.level === slots[p.slot - 1]?.level
+          m.indicator && part.level === slots.find((s) => s.index === p.slot)?.level
             ? 1 + 0.56 * Math.sin((Math.PI * p.pull) / 0.155)
             : 1,
         );

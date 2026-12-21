@@ -1,3 +1,5 @@
+> **Historical snapshot — superseded by [AGENTS.md](AGENTS.md), [GEMINI.md](GEMINI.md), and [docs/STATUS.md](docs/STATUS.md).** References below to `v3.nevared.pages.dev` or older releases may be outdated.
+
 # NevaRed V3
 
 [Protected V3](https://v3.nevared.pages.dev/) · [Public site](https://nevared.com/) · [Owner guide](V3-LAUNCH.md) · [Progress](PROGRESS.md) · [Approvals](REMAINING_TASKS.md)

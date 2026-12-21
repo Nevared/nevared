@@ -1,0 +1,35 @@
+# NevaRed
+
+> Power bank rental stations for US venues and independent operators.
+
+## Flagship Direct Purchase
+- **NevaRed 8** (8 docking bays, countertop, 238 × 220 mm reference footprint, 10.1" touchscreen, 8 power banks, card reader, US adapter, activated rental software):
+  - Starter plan (20% of gross rental revenue): 1 station $1,000, 2 stations $1,900, 3 stations $2,750
+  - Standard plan (10% of gross rental revenue): 1 station $1,500, 2 stations $2,850, 3 stations $4,100
+  - Payment processing fees are separate from NevaRed software commission.
+  - Free standard shipping to street addresses in the contiguous US and DC. Florida sales tax is calculated by delivery county. Made to order; ships within 2 months of payment.
+  - One-year limited warranty (buyer pays warranty shipping). Full refund on cancellation before shipment; no change-of-mind returns after shipment except as required by law.
+
+## Additional Models (Custom Quote)
+- NevaRed 12 (12 bays, screened countertop): https://nevared.com/stations/12/
+- NevaRed 16 (16 bays, high-capacity countertop): https://nevared.com/stations/16/
+- NevaRed 24 (24 bays, stacked countertop): https://nevared.com/stations/24/
+- NevaRed 32 (32 bays, floor kiosk): https://nevared.com/stations/32/
+- NevaRed 48 (48 bays, floor kiosk): https://nevared.com/stations/48/
+- Replacement power banks & accessories: https://nevared.com/accessories/
+
+## Key Pages
+- Home: https://nevared.com/
+- Pricing: https://nevared.com/pricing/
+- All stations: https://nevared.com/stations/
+- Operator software: https://nevared.com/software/
+- Revenue calculator: https://nevared.com/calculator/
+- For venues: https://nevared.com/for-venues/
+- For entrepreneurs: https://nevared.com/entrepreneurs/
+- FAQs: https://nevared.com/faq/
+- Policies: https://nevared.com/policies/
+- Support & contact: https://nevared.com/support/
+
+## Contact
+- Email: cristian@nevared.com
+- Phone: +1 (786) 493-4396

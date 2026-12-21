@@ -73,11 +73,22 @@ export async function start({
     let purchase = null;
     let turnstileWidget = null;
     let turnstileToken = "";
+    let turnstileActive = false;
     const mountTurnstile = (sitekey) => {
       if (!sitekey) return;
+      turnstileActive = true;
       const host = document.createElement("div");
       host.className = "turnstileBox";
       button.before(host);
+      const showFallback = () => {
+        if (turnstileWidget !== null || host.querySelector(".turnstileFallback"))
+          return;
+        const warn = document.createElement("p");
+        warn.className = "turnstileFallback";
+        warn.textContent =
+          "Verification widget couldn’t load. Allow challenges.cloudflare.com in your browser or email cristian@nevared.com / call +1 (786) 493-4396.";
+        host.append(warn);
+      };
       const render = () => {
         if (!window.turnstile || turnstileWidget !== null) return;
         turnstileWidget = window.turnstile.render(host, {
@@ -97,7 +108,9 @@ export async function start({
         script.async = true;
         script.defer = true;
         script.onload = render;
+        script.onerror = showFallback;
         document.head.append(script);
+        setTimeout(showFallback, 12000);
       }
     };
     const info = document.createElement("p");
@@ -368,6 +381,10 @@ export async function start({
           sessionStorage.getItem(pending) ||
           hex(crypto.getRandomValues(new Uint8Array(24)));
         sessionStorage.setItem(pending, nonce);
+        if (turnstileActive && turnstileWidget === null)
+          throw Error(
+            "Verification check didn’t load. Allow challenges.cloudflare.com or email cristian@nevared.com / call +1 (786) 493-4396.",
+          );
         const res = await api("request", {
           ...payload,
           nonce,
@@ -386,6 +403,7 @@ export async function start({
               !current.direct ||
               current.total !== payload.subtotal + payload.expectedTax
             ) {
+              sessionStorage.removeItem(pending);
               location.assign("/tracking/");
               return;
             }

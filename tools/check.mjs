@@ -38,8 +38,11 @@ const expected = [
   "favicon-96x96.png",
   "favicon.svg",
   "apple-touch-icon.png",
+  "manifest.webmanifest",
+  "llms.txt",
   "404.html",
   "_headers",
+  ...(process.env.CF_PAGES_BRANCH === "production" ? ["_routes.json"] : []),
 ];
 assert.deepEqual(files.sort(), expected.sort());
 const read = (k) => fs.readFileSync("dist/" + k, "utf8");
@@ -102,6 +105,15 @@ for (const k of files) {
       !/<script|<foreignObject|\bon\w+\s*=|(?:xlink:)?href="(?!#)/i.test(txt),
       k,
     );
+  if (k === "_routes.json") {
+    const routes = JSON.parse(txt);
+    assert(
+      routes.exclude.length < 100 &&
+        !routes.exclude.some((r) => /rental-|\/4-|\/nevared-4\./.test(r)),
+      k,
+    );
+    continue;
+  }
   if (!k.endsWith("html")) continue;
   for (const name of [
     "favicon.ico",

@@ -1,3 +1,5 @@
+> **Historical snapshot — superseded by [docs/STATUS.md](docs/STATUS.md) and [docs/HANDOFF.md](docs/HANDOFF.md).** Claims that payments and mail remain off no longer reflect live production.
+
 # NevaRed V3 • Commercial release checklist
 
 See [the launch guide](V3-LAUNCH.md) and [progress](PROGRESS.md). V3 is live for manual quotes. Payments and automated mail remain off.

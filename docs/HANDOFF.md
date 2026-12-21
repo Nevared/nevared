@@ -4,6 +4,33 @@ Newest entry at the top. Both **OpenAI Codex** and **Google Antigravity** must a
 
 ---
 
+## 2026-12-21 · Google Antigravity · Round 2 Audit Fixes, SEO/OG Polish & Free CF Tightening
+
+- **Branch:** `feat/audit-hardening-and-docs` (branched from `origin/main` @ `dd8a2b6`; `main` & `production` untouched)
+- **Cloudflare live changes:** Enabled `early_hints: "on"` and tightened SSL `full` → `strict` (verified live `HTTP 200` + `POST /api/catalog` `200`).
+- **Code/asset/doc changes:**
+  - `store/manage.js`: fixed `qty-*` capacity regression (`input(..., "number")` instead of `cents()`); added `disputeHold` class.
+  - `store/orders.js`: added Turnstile `script.onerror` + 12s fallback notice, blocked silent submit when widget fails to load, cleared `pending` nonce on mismatched-total redirect.
+  - `commerce/http.js`: scoped Turnstile enforcement on non-production hosts to `TURNSTILE_HOSTNAMES` (production always fail-closed), clarified `route === "activity"` rate-limit branch.
+  - `tools/remote-check.mjs`: handled expected Access `302` → `nevared.cloudflareaccess.com` on `/manage/`; removed obsolete email-obfuscation decode workaround.
+  - `store/pages.mjs`: dynamic copyright year, `BreadcrumbList` JSON-LD (array `extraSchema`), `og:image:width`/`height` + `1200×630` `media/og.png` default, `manifest.webmanifest` link, `/for-venues/` `h2`, `/quote/` `width="480" height="480"`.
+  - `store/media/og.png`, `public/manifest.webmanifest`, `public/llms.txt`, `export-public.mjs` (`sitemap.xml` `<lastmod>` + `<image:>`, production-only `_routes.json` keeping preview gate, `/studio/rental-*.mp4` Range seeking, and retired 4-bay paths routed), `tools/check.mjs` allowlist updates.
+  - `store/style.css`: added `.turnstileBox`, `.turnstileFallback`, `.disputeHold`, `[data-cents-preview]`, `.chartBar`; raised mobile `.kicker` sizes (`0.68rem`/`0.62rem` → `0.75rem`/`0.72rem`).
+  - `store/demo.js`: dynamic simulated payout/refund math + accessible bar counts for touch devices.
+  - `store/app.js`: bfcache-friendly `pageshow` cart sync (`refreshCart`), consolidated SKU 8 input listener & `NaN` href guard.
+  - `store/viewer.js`: slot lookup by `s.index === p.slot`; `tools/domain-check.mjs`: updated probe URL off retired `/preorder/?slots=4`.
+  - Added deprecation banners to 6 legacy root `*.md` docs (`README.md`, `PROGRESS.md`, `REMAINING_TASKS.md`, `STRIPE-SETUP.md`, `V3-LAUNCH.md`, `DEPLOYMENT_GUIDE.md`); updated `docs/{OPERATIONS,STATUS,HANDOFF}.md`.
+- **CRITICAL visual discovery:** Did **not** embed raw `32-0.webp`/`48-0.webp` into `nevared-32.pdf`/`nevared-48.pdf` because all 6 raw kiosk WebPs (`store/media/{32,48}-{0,1,card}.webp`) visibly contain `"BAJIE CHARGING"` supplier branding (`48-*` also shows `"Baoan Airport Cabinet No. 1"` and `"0.75€/30 mins"`) underneath the HTML SVG overlays. Flagged for owner approval to bake clean NevaRed renders.
+- **Verification (Node `v24.24.0` local runtime):**
+  - `node tools/verify.mjs` (full clean build + `tools/check.mjs` + 60/60 unit tests + Playwright Chrome `320/390/768/1440`, `axe`, `plans`, `practice`, `orders`, `measure`, `studio` 3D/HD video): **PASSED** (`0` failures, `axe violations []`).
+  - `CF_PAGES_BRANCH=production node tools/verify.mjs --build-only`: **PASSED** (`_routes.json`: 1 include, 58 excludes, keeps `rental-*.mp4` and retired 4-bay paths routed).
+  - `node tools/audit.mjs`: **PASSED** (286 files, 0 secret/allowlist errors).
+  - `node tools/domain-check.mjs` & `node tools/dns-check.mjs`: **PASSED** live against `https://nevared.com` after enabling `ssl: "strict"` and `early_hints: "on"`.
+  - Note: macOS iCloud Desktop sync can create `* 2.*` conflict copies inside `dist/` between rapid back-to-back local builds; always `rm -rf dist` first when rebuilding locally.
+  - Real Stripe account audit & live Turnstile check on `main.nevared.pages.dev` / `v3.nevared.pages.dev`: **Still pending**.
+
+---
+
 ## 2026-12-21 · Google Antigravity · Audit, Cloudflare Fixes, Shared Docs & Hardening
 
 - **Branch:** `feat/audit-hardening-and-docs` (created from `origin/main` @ `dd8a2b6`, inside `.local/worktrees/audit-hardening`)

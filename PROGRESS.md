@@ -1,3 +1,5 @@
+> **Historical snapshot (Dec 15, 2026) — superseded by [docs/STATUS.md](docs/STATUS.md) and [docs/HANDOFF.md](docs/HANDOFF.md).** Payments and indexing status below no longer reflect live production.
+
 # NevaRed V3 • December 15, 2026
 
 [Protected storefront](https://v3.nevared.pages.dev/) · [Launch and recovery](V3-LAUNCH.md) · [Approval checklist](REMAINING_TASKS.md)

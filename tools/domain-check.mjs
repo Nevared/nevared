@@ -1,7 +1,7 @@
 // Read-only checks for the two public hostnames and the approved redirect.
 import assert from "node:assert/strict";
 const apex = "https://nevared.com";
-const path = "/preorder/?slots=4&qty=3";
+const path = "/pricing/?plan=starter&qty=1";
 const get = (url) => fetch(url, {
   redirect: "manual",
   signal: AbortSignal.timeout(15000),
