@@ -7,7 +7,13 @@ import {
   walkthrough,
 } from "./studio.mjs";
 import config from "../pricing.json" with { type: "json" };
-import { details, extras, dollars as money, contact } from "./catalog.js";
+import {
+  details,
+  extras,
+  dollars as money,
+  contact,
+  socials,
+} from "./catalog.js";
 import { groups, policies, shippingNotice } from "./policies.mjs";
 const { initialBatch } = config;
 export const stations = config.stations.filter((s) => s.listed !== false);
@@ -69,7 +75,7 @@ const icon = (d) =>
 const arrow = icon("M4 12h16m-7-7 7 7-7 7"),
   bag = icon("M4 7h16l1 14H3L4 7Zm4 2V6a4 4 0 0 1 8 0v3");
 const logo = `<a class="logo" href="/" aria-label="NevaRed home"><span></span>NevaRed</a>`;
-const direct = `${contact.email ? `<a href="mailto:${contact.email}">${contact.email}</a>` : ""}${contact.phone ? `<a href="tel:${contact.phone.replace(/[^\d+]/g, "")}">${contact.phone}</a>` : ""}`;
+const direct = `${contact.email ? `<a href="mailto:${contact.email}">${contact.email}</a>` : ""}${contact.phone ? `<a href="tel:${contact.phone.replace(/[^\d+]/g, "")}">${contact.phone}</a>` : ""}${socials.length ? `<div class="socialLinks">${socials.map((s) => `<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.name}</a>`).join("")}</div>` : ""}`;
 const btn = (url, text, secondary = false) =>
   `<a class="btn ${secondary ? "ghost" : ""}" href="${url}">${text} ${arrow}</a>`;
 const faq = (items) =>
@@ -230,6 +236,7 @@ function page(path, title, desc, body, product, extraSchema) {
           logo: "https://nevared.com/media/mark.png",
           email: contact.email,
           telephone: contact.phone,
+          sameAs: socials.map((s) => s.url),
         };
   const crumbs =
     path && discoverable(path)

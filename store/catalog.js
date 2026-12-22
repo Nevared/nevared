@@ -93,6 +93,10 @@ export const contact = {
   email: "cristian@nevared.com",
   phone: "+1 (786) 493-4396",
 };
+export const socials = [
+  { name: "Instagram", url: "https://www.instagram.com/nevaredmedia/" },
+  { name: "YouTube", url: "https://www.youtube.com/@NevaRedMedia" },
+];
 export const dollars = (n) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",

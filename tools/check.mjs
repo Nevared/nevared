@@ -4,6 +4,8 @@ import { gunzipSync } from "node:zlib";
 import fs from "node:fs";
 import config from "../pricing.json" with { type: "json" };
 import { pages, stations, listedAsset } from "../store/pages.mjs";
+import { socials } from "../store/catalog.js";
+const socialUrls = new Set(socials.map((s) => s.url));
 const files = fs
   .readdirSync("dist", { recursive: true })
   .filter((p) => !fs.statSync("dist/" + p).isDirectory());
@@ -161,7 +163,7 @@ for (const k of files) {
       k,
     );
   for (const [, ref] of txt.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    if (/^(mailto:|tel:)/.test(ref)) continue;
+    if (/^(mailto:|tel:)/.test(ref) || socialUrls.has(ref)) continue;
     const u = new URL(ref, "https://nevared.com/" + k);
     assert.equal(u.origin, "https://nevared.com");
     const key =
