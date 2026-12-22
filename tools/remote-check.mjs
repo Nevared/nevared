@@ -25,9 +25,16 @@ if (
   assert.equal(r.status, 303);
   headers.cookie = r.headers.get("set-cookie").split(";")[0];
 }
-// Email obfuscation is disabled on Cloudflare, so verify unmodified bytes directly.
-function authoredBytes(_file, body) {
-  return body;
+// Email obfuscation stays disabled. Strip only Cloudflare's official Web Analytics beacon on nevared.com.
+function authoredBytes(file, body) {
+  if (host.hostname !== "nevared.com" || !file.endsWith(".html")) return body;
+  const html = body
+    .toString()
+    .replace(
+      /<!-- Cloudflare Pages Analytics --><script defer src='https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js' data-cf-beacon='[^']*'><\/script><!-- Cloudflare Pages Analytics -->|<script[^>]+src=["']https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js(?:\/[^"']*)?["'][^>]*><\/script>/g,
+      "",
+    );
+  return Buffer.from(html);
 }
 
 const files = readdirSync("dist", { recursive: true }).filter(

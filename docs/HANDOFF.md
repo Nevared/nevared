@@ -4,6 +4,13 @@ Newest entry at the top. Both **OpenAI Codex** and **Google Antigravity** must a
 
 ---
 
+## 2026-12-21 · Google Antigravity · Promote `b9ef775` Live & Re-enable Cloudflare Web Analytics
+
+- **Promoted live:** Fast-forwarded `main` and `production` from `dd8a2b6` → `b9ef775` (rollback tag `rollback-before-audit-hardening-2026-12-21` pushed at `dd8a2b6`, full bundle + CF snapshot in `.local/backups/pre-promote-2026-12-21/`). Existing product photos and PDFs left untouched. Verified live (`remote-check.mjs`, `domain-check.mjs`, `dns-check.mjs`, Turnstile fail-closed `403`, Range `206`, retired 4-bay `404`s, cron `errors: 0`).
+- **Cloudflare Web Analytics re-enabled:** Updated `public/_headers` CSP (`script-src` += `https://static.cloudflareinsights.com`, `connect-src 'self' https://cloudflareinsights.com`) and `tools/remote-check.mjs` beacon strip; enabled `rum` ruleset with exclude rules for `/manage*`, `/tracking*`, `/checkout*`, `/quote*`.
+
+---
+
 ## 2026-12-21 · Google Antigravity · Round 2 Audit Fixes, SEO/OG Polish & Free CF Tightening
 
 - **Branch:** `feat/audit-hardening-and-docs` (branched from `origin/main` @ `dd8a2b6`; `main` & `production` untouched)

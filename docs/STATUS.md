@@ -14,7 +14,7 @@ Last updated: **2026-12-21** (Audit & hardening branch `feat/audit-hardening-and
 - [x] Purged entire Cloudflare cache — stale `X-Robots-Tag: noindex, nofollow` confirmed **removed** on `/type.woff2`, `/studio/8-hero-1200.avif`, `/studio/rental-1320.mp4`, `/downloads/venue-guide.pdf`, `/media/32-0.webp`, `/media/mark.png`.
 - [x] Disabled Email Address Obfuscation — raw HTML now serves clean `mailto:cristian@nevared.com` (`__cf_email__` & `email-decode` gone).
 - [x] Raised `min_tls_version` to `1.2` and enabled HSTS (`max-age=31536000; nosniff`, `include_subdomains: false`, `preload: false`).
-- [x] Disabled Cloudflare Web Analytics (`rum` ruleset `enabled: false`) and purged cache — `beacon.min.js` confirmed **gone** from live HTML.
+- [x] Re-enabled free Cloudflare Web Analytics (`rum` ruleset `enabled: true`, excluding `/manage*`, `/tracking*`, `/checkout*`, `/quote*`) with CSP permitting `https://static.cloudflareinsights.com` and `https://cloudflareinsights.com`.
 - [x] Backed up (12 files in `.local/backups/nevared-preview-2026-12-21/`) and deleted legacy `nevared-preview.pages.dev` (`HTTP 530`).
 - [x] Removed stray `*.nevared.com → uixie.porkbun.com` wildcard DNS (`NXDOMAIN` verified; all 14 real DNS records intact) and enabled HSTS `include_subdomains: true` (`preload: false`).
 - [x] Encrypted Production `ADMIN_DIGEST` as `secret_text`; added Preview `REVIEW_DIGEST` & `PREVIEW_ADMIN_DIGEST` as `secret_text`; kept `fail_open` equal (unchanged) as required by Cloudflare API.
