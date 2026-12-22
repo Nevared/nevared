@@ -161,7 +161,7 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
         `<div class="line row"><span>${label}</span><b>${esc(value)}</b></div>`;
       const meter = (label, value, max, note = "") => {
         const w = max > 0 ? Math.min(100, Math.max(value > 0 ? 3 : 0, Math.round((value / max) * 100))) : 0;
-        return `<div class="statBar"><div class="statBarTop"><span>${label}</span><b>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ""}</b></div><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#1d2724"/><rect width="${w}" height="6" rx="3" fill="#39f592"/></svg></div>`;
+        return `<div class="statBar"><div class="statBarTop"><span>${label}</span><b>${esc(value)}${note ? ` <small>· ${esc(note)}</small>` : ""}</b></div><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#1d2724"/><rect width="${w}" height="6" rx="3" fill="#39f592"/></svg></div>`;
       };
       const views = num(counts.page_view);
       const mobile = num(counts.phone);
