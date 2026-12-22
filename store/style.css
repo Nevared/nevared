@@ -2446,3 +2446,36 @@ output {
 .chartBar { display: flex; flex-direction: column; align-items: stretch; flex: 1; height: 100%; }
 .chartBar b { flex: 1; }
 .chartBar span { text-align: center; font-size: 0.72rem; color: var(--soft); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.dashHead { align-items: center; gap: 12px; flex-wrap: wrap; }
+.healthBadge { padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+.healthBadge.isOk { background: rgba(57, 245, 146, 0.14); color: var(--green); border: 1px solid rgba(57, 245, 146, 0.4); }
+.healthBadge.isWarn { background: rgba(240, 168, 58, 0.14); color: #f6dcb2; border: 1px solid #8a6429; }
+.kpiGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.kpiCard { display: grid; gap: 6px; padding: 18px; }
+.kpiCard small { font-size: 0.8rem; color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+.kpiCard strong { font-size: clamp(1.45rem, 2.5vw, 1.95rem); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.kpiCard span { font-size: 0.85rem; color: var(--soft); }
+.trendCard, .analyticsGrid, .quickLinksCard { margin-bottom: 18px; }
+.trendCard .sectionHead { margin-bottom: 12px; align-items: center; }
+.pillMeta { font-size: 0.84rem; color: var(--green); font-weight: 700; font-variant-numeric: tabular-nums; }
+.trendChart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 146px; align-items: end; }
+.trendCol { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+.trendVal { font-size: 0.7rem; color: var(--soft); min-height: 1em; font-variant-numeric: tabular-nums; }
+.trendTrack { flex: 1; min-height: 0; width: 100%; display: flex; align-items: stretch; }
+.trendTrack svg { width: 100%; height: 100%; display: block; }
+.trendDay { font-size: 0.7rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.statBar { margin: 10px 0; display: grid; gap: 5px; }
+.statBarTop { display: flex; justify-content: space-between; gap: 10px; font-size: 0.92rem; }
+.statBarTop b { font-variant-numeric: tabular-nums; }
+.statBarTop small { color: var(--soft); font-weight: 500; }
+.statBar svg, .deviceSplit svg { width: 100%; height: 8px; display: block; }
+.subHead { margin-top: 22px; }
+.deviceSplit { display: grid; gap: 8px; margin-top: 8px; }
+.deviceLegend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.86rem; color: var(--soft); }
+.deviceLegend span { display: inline-flex; align-items: center; gap: 6px; }
+.dotGreen, .dotBlue { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dotGreen { background: #39f592; }
+.dotBlue { background: #3a8dff; }
+.quickLinks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+@media (max-width: 920px) { .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .kpiGrid { grid-template-columns: 1fr; } .trendChart { gap: 3px; height: 120px; } }

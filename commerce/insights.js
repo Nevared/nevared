@@ -87,9 +87,22 @@ export function insights(sql) {
       "SELECT count(*) AS accepted FROM mail_attempts WHERE updated>=? AND outcome='accepted'",
       since * day,
     ).first();
+    const today = Math.floor(Date.now() / day);
+    const dailyRows = (
+      await sql(
+        "SELECT day, hits FROM activity WHERE type='page_view' AND day>=? ORDER BY day",
+        today - 13,
+      ).all()
+    ).results;
+    const dailyMap = new Map(dailyRows.map((r) => [r.day, r.hits]));
+    const daily = Array.from({ length: 14 }, (_, i) => {
+      const d = today - 13 + i;
+      return { day: d, hits: dailyMap.get(d) || 0 };
+    });
     return {
       since: since * day,
       counts: Object.fromEntries(totals.map((t) => [t.type, t.hits])),
+      daily,
       orders,
       queue,
       last: last || null,

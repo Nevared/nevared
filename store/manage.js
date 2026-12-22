@@ -144,46 +144,104 @@ export function start({ $, all, escape: esc, api, names, notice, dollars }) {
   async function showInsights(body) {
     body.textContent = "Loading activity…";
     try {
-      const { counts, orders, queue, last, accepted, since } = await api(
-        "manage",
-        { action: "insights" },
-        token,
-      );
+      const {
+        counts,
+        daily = [],
+        orders,
+        queue,
+        last,
+        accepted,
+        since,
+      } = await api("manage", { action: "insights" }, token);
       if (!body.isConnected || view !== "Activity") return;
+      const num = (v) => Number(v || 0);
+      const pct = (part, total) =>
+        total > 0 ? Math.min(100, Math.round((part / total) * 100)) : 0;
       const line = (label, value) =>
         `<div class="line row"><span>${label}</span><b>${esc(value)}</b></div>`;
+      const meter = (label, value, max, note = "") => {
+        const w = max > 0 ? Math.min(100, Math.max(value > 0 ? 3 : 0, Math.round((value / max) * 100))) : 0;
+        return `<div class="statBar"><div class="statBarTop"><span>${label}</span><b>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ""}</b></div><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#1d2724"/><rect width="${w}" height="6" rx="3" fill="#39f592"/></svg></div>`;
+      };
+      const views = num(counts.page_view);
+      const mobile = num(counts.phone);
+      const desktop = num(counts.desktop);
+      const deviceTotal = mobile + desktop;
+      const checkouts = num(counts.checkout_start);
+      const healthy =
+        !!last &&
+        Date.now() - last.checked <= 900000 &&
+        num(last.errors) === 0 &&
+        num(queue.overdue) === 0 &&
+        num(queue.blocked) === 0;
       const scheduled = !last
         ? "No scheduled run recorded"
         : (Date.now() - last.checked > 900000 ? "Overdue · " : "Last run · ") +
           new Date(last.checked).toLocaleString();
-      const events = {
-        page_view: "Public page views",
-        phone: "Mobile-width views",
-        desktop: "Larger screen views",
-        search: "From search",
-        social: "From social",
-        campaign: "Tagged campaign visits",
-        referral: "Other referring sites",
-        direct: "No referrer",
-        starter: "Starter checkout selections",
-        standard: "Standard checkout selections",
-        product_view: "Product views",
-        model_open: "3D views",
-        demo_start: "Demo starts",
-        demo_complete: "Demo completions",
-        calculator_used: "Calculator uses",
-        add_to_cart: "Added to cart",
-        checkout_start: "Order forms opened",
-      };
-      body.innerHTML = `<div class="sectionHead"><div><div class="kicker">30 days · Since ${new Date(since).toISOString().slice(0, 10)} UTC</div><h2>Store activity</h2></div></div>
-        <div class="split"><section class="panel"><h3>Storefront actions</h3><p class="note">Counts include repeat actions. Privacy settings and blocked requests can reduce these totals.</p>${Object.entries(
-          events,
-        )
-          .map(([k, v]) => line(v, counts[k] || 0))
-          .join("")}</section>
-        <section class="panel"><h3>Requests and orders</h3><p class="note">Requests created during this period, counted once per record. Paid orders exclude refunds.</p>${line("Hardware sales before tax", dollars(orders.sales / 100)) + line("Tax collected", dollars(orders.tax / 100)) + line("Starter units sold", orders.starter) + line("Standard units sold", orders.standard) + line("Refunded orders", orders.refunded) + line("All requests", orders.requests) + line("Equipment quote requests", orders.quotes) + line("Currently paid or shipped", orders.paid)}
-        <h3>Fulfillment · All orders</h3>${line("Awaiting dispatch", orders.pending) + line("Due within 7 days or overdue", orders.urgent) + line("Awaiting support reply", orders.support)}<h3>Delivery and maintenance</h3><p>${esc(scheduled)}</p>${line("Last scheduled run errors", last?.errors ?? "—") + line("Mail accepted in 30 days", accepted) + line("Waiting now", queue.waiting) + line("Overdue by 15 minutes", queue.overdue) + line("Retries exhausted", queue.blocked)}
-        <p class="note">Provider acceptance does not confirm inbox delivery. Check failed jobs, delayed messages and bounce reports before retrying.</p></section></div>`;
+      const sources = [
+        ["Direct / typed link", num(counts.direct)],
+        ["Search engines", num(counts.search)],
+        ["Social media", num(counts.social)],
+        ["Tagged campaigns", num(counts.campaign)],
+        ["Other websites", num(counts.referral)],
+      ];
+      const sourceTotal = sources.reduce((s, [, v]) => s + v, 0);
+      const funnel = [
+        ["Public page views", views],
+        ["Product views", num(counts.product_view)],
+        ["3D viewer opened", num(counts.model_open)],
+        ["Demo started", num(counts.demo_start)],
+        ["Demo completed", num(counts.demo_complete)],
+        ["Calculator used", num(counts.calculator_used)],
+        ["Added to cart", num(counts.add_to_cart)],
+        ["Order forms opened", checkouts],
+        ["Starter selected", num(counts.starter)],
+        ["Standard selected", num(counts.standard)],
+      ];
+      const maxDaily = Math.max(1, ...daily.map((d) => num(d.hits)));
+      const trendHtml = daily.length
+        ? `<section class="panel trendCard"><div class="sectionHead"><div><div class="kicker">Last 14 days (UTC)</div><h3>Daily page views</h3></div><span class="pillMeta">${daily.reduce((s, d) => s + num(d.hits), 0)} total</span></div><div class="trendChart" role="list" aria-label="Daily page views">${daily
+            .map((d) => {
+              const dt = new Date(d.day * 86400000);
+              const label =
+                dt.toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  timeZone: "UTC",
+                });
+              const hits = num(d.hits);
+              const h = hits > 0 ? Math.max(6, Math.round((hits / maxDaily) * 100)) : 0;
+              return `<div class="trendCol" role="listitem" aria-label="${esc(label)}: ${hits} views"><span class="trendVal">${hits || ""}</span><div class="trendTrack"><svg viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="${100 - h}" width="16" height="${h}" rx="3" fill="${hits ? "#39f592" : "#1d2724"}"/></svg></div><span class="trendDay">${esc(dt.toLocaleDateString("en-US", { day: "numeric", timeZone: "UTC" }))}</span></div>`;
+            })
+            .join("")}</div></section>`
+        : "";
+      const mobileShare = pct(mobile, deviceTotal);
+      const desktopShare = deviceTotal > 0 ? 100 - mobileShare : 0;
+      body.innerHTML = `<div class="sectionHead dashHead"><div><div class="kicker">30 days · Since ${new Date(since).toISOString().slice(0, 10)} UTC</div><h2>Store activity</h2></div><span class="healthBadge ${healthy ? "isOk" : "isWarn"}">${healthy ? "System healthy" : "Check health"}</span></div>
+        <div class="kpiGrid">
+          <div class="panel kpiCard"><small>Page views</small><strong>${views.toLocaleString("en-US")}</strong><span>${deviceTotal ? `${mobileShare}% phone · ${desktopShare}% desktop` : "Waiting for traffic"}</span></div>
+          <div class="panel kpiCard"><small>Hardware sales</small><strong>${dollars(orders.sales / 100)}</strong><span>${orders.paid} paid or shipped</span></div>
+          <div class="panel kpiCard"><small>Order forms opened</small><strong>${checkouts.toLocaleString("en-US")}</strong><span>${views ? `${pct(checkouts, views)}% of views` : "0% of views"}</span></div>
+          <div class="panel kpiCard"><small>Mail &amp; fulfillment</small><strong>${orders.pending} due</strong><span>${accepted} sent · ${queue.waiting} queued</span></div>
+        </div>
+        ${trendHtml}
+        <div class="split analyticsGrid">
+          <section class="panel"><h3>Where visitors come from</h3><p class="note">Directional counts (repeats included; skips browsers that block tracking).</p>${sources.map(([k, v]) => meter(k, v, sourceTotal, sourceTotal ? `${pct(v, sourceTotal)}%` : "")).join("")}
+            <h3 class="subHead">Devices</h3><div class="deviceSplit" aria-label="Phone ${mobileShare}%, Desktop ${desktopShare}%"><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="10" rx="5" fill="#1d2724"/><rect width="${mobileShare}" height="10" rx="5" fill="#39f592"/><rect x="${mobileShare}" width="${desktopShare}" height="10" rx="5" fill="#3a8dff"/></svg><div class="deviceLegend"><span><i class="dotGreen"></i>Phone ${mobile} (${mobileShare}%)</span><span><i class="dotBlue"></i>Desktop ${desktop} (${desktopShare}%)</span></div></div>
+          </section>
+          <section class="panel"><h3>Customer engagement</h3><p class="note">Tracks how visitors move from browsing to opening checkout.</p>${funnel.map(([k, v]) => meter(k, v, Math.max(1, views, ...funnel.map(([, n]) => n)))).join("")}</section>
+        </div>
+        <div class="split analyticsGrid">
+          <section class="panel"><h3>Requests and orders</h3><p class="note">Created in the last 30 days, counted once per record. Paid orders exclude refunds.</p>${line("Hardware sales before tax", dollars(orders.sales / 100)) + line("Tax collected", dollars(orders.tax / 100)) + line("Starter units sold", orders.starter) + line("Standard units sold", orders.standard) + line("Refunded orders", orders.refunded) + line("All requests", orders.requests) + line("Equipment quote requests", orders.quotes) + line("Currently paid or shipped", orders.paid)}</section>
+          <section class="panel"><h3>Fulfillment &amp; system health</h3>${line("Awaiting dispatch", orders.pending) + line("Due within 7 days or overdue", orders.urgent) + line("Awaiting support reply", orders.support)}<p class="note">${esc(scheduled)}</p>${line("Last scheduled run errors", last?.errors ?? "—") + line("Mail accepted in 30 days", accepted) + line("Waiting now", queue.waiting) + line("Overdue by 15 minutes", queue.overdue) + line("Retries exhausted", queue.blocked)}<p class="note">Provider acceptance does not confirm inbox delivery. Check failed jobs, delayed messages and bounce reports before retrying.</p></section>
+        </div>
+        <section class="panel quickLinksCard"><h3>More live dashboards</h3><p class="note">Zero extra scripts on your site — open deeper stats in one click.</p><div class="quickLinks">
+          <a class="btn ghost" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare Web Analytics →</a>
+          <a class="btn ghost" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Google Search Console →</a>
+          <a class="btn ghost" href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">Bing Webmaster Tools →</a>
+          <a class="btn ghost" href="https://dashboard.stripe.com/" target="_blank" rel="noopener noreferrer">Stripe Dashboard →</a>
+          <a class="btn ghost" href="https://resend.com/emails" target="_blank" rel="noopener noreferrer">Resend Emails →</a>
+        </div></section>`;
     } catch {
       body.textContent = "Activity unavailable. Refresh to try again.";
     }
